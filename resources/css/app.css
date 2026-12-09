@@ -1,0 +1,159 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* =========================================================
+   DESIGN TOKENS — DUAL-THEME SWITCHING (DESIGN.md v1.9)
+   Default: Clean Modern POS (Light)
+   Alternative: Console Lounge Dark
+========================================================= */
+:root,
+[data-theme='light'] {
+    --bg-canvas: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F1F5F9;
+    --border-subtle: #E2E8F0;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --accent-primary: #2563EB;
+    --accent-secondary: #4F46E5;
+}
+
+[data-theme='dark'] {
+    --bg-canvas: #0B0F19;
+    --bg-surface: #111827;
+    --bg-elevated: #1E293B;
+    --border-subtle: #1F2937;
+    --text-primary: #F8FAFC;
+    --text-secondary: #94A3B8;
+    --accent-primary: #38BDF8;
+    --accent-secondary: #818CF8;
+}
+
+body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.bg-canvas { background-color: var(--bg-canvas); }
+.bg-surface { background-color: var(--bg-surface); }
+.bg-elevated { background-color: var(--bg-elevated); }
+.border-subtle { border-color: var(--border-subtle); }
+.text-primary { color: var(--text-primary); }
+.text-secondary { color: var(--text-secondary); }
+.text-accent { color: var(--accent-primary); }
+.bg-accent { background-color: var(--accent-primary); }
+
+/* Semantic Operational Colors */
+.status-available { color: #10B981; }
+.status-occupied { color: #3B82F6; }
+.status-preparing { color: #06B6D4; }
+.status-warning { color: #F59E0B; }
+.status-overdue { color: #EF4444; }
+.status-paused { color: #8B5CF6; }
+
+@keyframes warningPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); border-color: #F59E0B; }
+    50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); border-color: #FBBF24; }
+}
+.card-warning-pulse {
+    animation: warningPulse 1.8s infinite;
+    border-color: #F59E0B !important;
+}
+
+@keyframes overduePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); border-color: #EF4444; }
+    50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); border-color: #F87171; }
+}
+.card-overdue-pulse {
+    animation: overduePulse 1.8s infinite;
+    border-color: #EF4444 !important;
+}
+
+.app-input {
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    border-radius: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+.app-input:focus {
+    border-color: var(--accent-primary);
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+.nav-item:hover {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+}
+.nav-item.active {
+    background-color: var(--accent-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+[data-theme='dark'] .nav-item.active {
+    color: #0B0F19;
+}
+
+.group-chevron {
+    transition: transform 0.2s ease;
+}
+.group-chevron.collapsed {
+    transform: rotate(-90deg);
+}
+
+/* DataTables v2 Dual-Theme Overrides */
+.dt-container .dt-input,
+.dt-container .dt-search input,
+.dt-container .dt-length select {
+    background-color: var(--bg-canvas) !important;
+    border: 1px solid var(--border-subtle) !important;
+    color: var(--text-primary) !important;
+    border-radius: 0.625rem !important;
+    padding: 0.375rem 0.625rem !important;
+    font-size: 0.75rem !important;
+}
+.dt-container .dt-paging .dt-paging-button {
+    color: var(--text-secondary) !important;
+    border-radius: 0.5rem !important;
+}
+.dt-container .dt-paging .dt-paging-button.current {
+    background: var(--accent-primary) !important;
+    color: #FFFFFF !important;
+    border-color: transparent !important;
+}
+[data-theme='dark'] .dt-container .dt-paging .dt-paging-button.current {
+    color: #0B0F19 !important;
+}

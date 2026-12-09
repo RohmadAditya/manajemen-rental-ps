@@ -1,0 +1,2694 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlayRent SaaS — Platform Manajemen Rental PlayStation v1.8</title>
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* =========================================================
+       DESIGN TOKENS — DUAL-THEME SWITCHING (DESIGN.md v1.8)
+       Default: Clean Modern POS (Light)
+       Alternative: Console Lounge Dark
+    ========================================================= */
+    :root, [data-theme="light"] {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #F1F5F9;
+      --border-subtle: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --accent-primary: #2563EB;
+      --accent-secondary: #4F46E5;
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0B0F19;
+      --bg-surface: #111827;
+      --bg-elevated: #1E293B;
+      --border-subtle: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --accent-primary: #38BDF8;
+      --accent-secondary: #818CF8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', Inter, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      margin: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bg-canvas { background-color: var(--bg-canvas); }
+    .bg-surface { background-color: var(--bg-surface); }
+    .bg-elevated { background-color: var(--bg-elevated); }
+    .border-subtle { border-color: var(--border-subtle); }
+    .text-primary { color: var(--text-primary); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-accent { color: var(--accent-primary); }
+    .bg-accent { background-color: var(--accent-primary); }
+
+    /* Semantic Operational Colors */
+    .status-available { color: #10B981; }
+    .status-occupied { color: #3B82F6; }
+    .status-preparing { color: #06B6D4; }
+    .status-warning { color: #F59E0B; }
+    .status-overdue { color: #EF4444; }
+    .status-paused { color: #8B5CF6; }
+
+    /* Warning Pulse Animation (T <= 10m or Overdue) */
+    @keyframes warningPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); border-color: #F59E0B; }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); border-color: #FBBF24; }
+    }
+    .card-warning-pulse {
+      animation: warningPulse 1.8s infinite;
+      border-color: #F59E0B !important;
+    }
+
+    @keyframes overduePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); border-color: #EF4444; }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); border-color: #F87171; }
+    }
+    .card-overdue-pulse {
+      animation: overduePulse 1.8s infinite;
+      border-color: #EF4444 !important;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 9999px; }
+
+    .app-input {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .app-input:focus { border-color: var(--accent-primary); }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.7rem;
+      border-radius: 0.625rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .nav-item:hover {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+    .nav-item.active {
+      background-color: var(--accent-primary);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    [data-theme="dark"] .nav-item.active {
+      color: #0B0F19;
+    }
+
+    .group-chevron { transition: transform 0.2s ease; }
+    .group-chevron.collapsed { transform: rotate(-90deg); }
+
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .toast-enter { animation: slideInRight 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen antialiased overflow-x-hidden">
+
+  <!-- =========================================================
+       APP SHELL (DASHBOARD TENANT)
+  ========================================================= -->
+  <div id="app-shell" class="flex min-h-screen">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+
+    <!-- Persistent Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-elevated border-r border-subtle flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
+      <!-- Brand Header -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-subtle shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-white font-extrabold shadow-sm">
+            <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-sm tracking-tight leading-none">PlayRent SaaS</div>
+            <div class="text-[11px] text-secondary mt-0.5 flex items-center gap-1.5">
+              <span>Arena PlayStation</span>
+              <span id="sidebar-plan-badge" class="px-1.5 py-0.2 rounded text-[10px] font-bold uppercase bg-indigo-500/15 text-indigo-500">PRO</span>
+            </div>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg hover:bg-surface text-secondary">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Collapsible 5-Group Navigation List (17 Menus) -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+        <!-- Rendered dynamically by JS -->
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-3 border-t border-subtle text-[11px] text-secondary flex items-center justify-between">
+        <span>v1.8 • Multi-Tenant</span>
+        <span class="font-mono-tabular">arenaps.id</span>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Operational Topbar -->
+      <header class="sticky top-0 z-20 h-16 bg-elevated/95 backdrop-blur border-b border-subtle px-3 sm:px-5 flex items-center justify-between gap-2">
+        <!-- Left: Mobile Menu + Connection Status + Branch Switcher -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-surface border border-subtle text-primary">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Connection Indicator (Offline-First Simulator) -->
+          <button id="btn-connection-status" onclick="toggleOfflineMode()" title="Klik untuk simulasi putus internet 0% (Offline-First)" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-subtle bg-surface text-xs font-semibold hover:opacity-90 transition shrink-0">
+            <span id="conn-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="conn-label" class="hidden sm:inline">Online</span>
+            <span id="offline-queue-badge" class="hidden px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-600 font-mono-tabular text-[10px]">0 antrean</span>
+          </button>
+
+          <button id="btn-sync-offline" onclick="syncOfflineQueue()" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition shrink-0">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Sinkronkan</span>
+          </button>
+
+          <!-- Branch Switcher -->
+          <div class="relative">
+            <select id="branch-switcher" onchange="changeBranch(this.value)" class="app-input !py-1.5 !px-2.5 !text-xs font-semibold !w-auto max-w-[160px] sm:max-w-[230px] cursor-pointer"></select>
+          </div>
+        </div>
+
+        <!-- Right: Shift Status + Theme Toggle (Sun/Moon ONLY) + Frontpage + Account Switcher -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="navigateTo('shift')" class="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface border border-subtle text-xs font-medium text-secondary hover:text-primary">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+            <span id="topbar-shift-label">Shift Siang • Aktif</span>
+          </button>
+
+          <!-- Theme Toggle (ONLY Sun/Moon Icon, NO text label) -->
+          <button id="btn-theme-toggle" onclick="toggleTheme()" aria-label="Ganti Tema" title="Ganti Tema" class="p-2 rounded-xl bg-surface border border-subtle text-primary hover:opacity-85 transition">
+            <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Open Public Frontpage -->
+          <button onclick="openPublicFrontpage()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-surface border border-subtle text-xs font-semibold text-primary hover:border-blue-500 transition">
+            <i data-lucide="globe" class="w-4 h-4 text-accent"></i>
+            <span class="hidden md:inline">Website Frontpage</span>
+          </button>
+
+          <!-- Staff / Account Switcher (Live Granular Permission Test) -->
+          <div class="relative">
+            <button onclick="toggleProfileMenu()" class="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-xl bg-surface border border-subtle hover:opacity-90 transition">
+              <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold" id="profile-avatar">RH</div>
+              <div class="hidden sm:block text-left leading-tight">
+                <div class="text-xs font-bold" id="profile-name">Rohmad</div>
+                <div class="text-[10px] text-secondary" id="profile-role-label">Owner</div>
+              </div>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-secondary"></i>
+            </button>
+            <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-64 rounded-xl bg-surface border border-subtle shadow-xl p-2 z-50">
+              <div class="px-2.5 py-1.5 text-[10px] font-bold text-secondary uppercase tracking-wider">Simulasi Login Karyawan</div>
+              <div id="profile-account-list" class="space-y-0.5"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Container -->
+      <main id="main-content" class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto"></main>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PUBLIC CMS FRONTPAGE VIEW (FULLSCREEN OVERLAY)
+  ========================================================= -->
+  <div id="public-frontpage" class="hidden min-h-screen bg-canvas text-primary"></div>
+
+  <!-- =========================================================
+       CENTERED MODAL DIALOG CONTAINER
+  ========================================================= -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div id="modal-box" class="bg-surface border border-subtle rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-subtle flex items-center justify-between shrink-0">
+        <h3 id="modal-title" class="font-bold text-base">Judul Modal</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-elevated text-secondary">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto text-sm space-y-4"></div>
+      <div id="modal-footer" class="px-5 py-3.5 border-t border-subtle bg-elevated/50 flex items-center justify-end gap-2 shrink-0"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TOAST NOTIFICATION CONTAINER
+  ========================================================= -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <script>
+    /* =========================================================
+       1. NAVIGATION DEFINITIONS (5 GROUPS, 17 MENUS)
+    ========================================================= */
+    const NAV_GROUPS = [
+      {
+        id: 'grp_ops',
+        title: '1. Operasional Harian',
+        items: [
+          { id: 'dashboard', label: 'Dashboard & Billing PS', icon: 'monitor-play' },
+          { id: 'pos_fnb', label: 'Kasir F&B (POS Cepat)', icon: 'coffee' },
+          { id: 'history', label: 'History Transaksi Billing', icon: 'receipt' },
+          { id: 'shift', label: 'Kontrol Shift', icon: 'clock' },
+          { id: 'expenses', label: 'Kas Keluar', icon: 'arrow-up-right' }
+        ]
+      },
+      {
+        id: 'grp_addon',
+        title: '2. Modul Add-On',
+        items: [
+          { id: 'playbox', label: 'Transaksi Sewa Playbox', icon: 'package', badge: 'ADD-ON', addonKey: 'has_playbox' },
+          { id: 'playbox_history', label: 'History Sewa Playbox', icon: 'history', badge: 'ADD-ON', addonKey: 'has_playbox' },
+          { id: 'cms', label: 'CMS Website Frontpage', icon: 'layout-template', badge: 'ADD-ON', addonKey: 'has_cms' }
+        ]
+      },
+      {
+        id: 'grp_master',
+        title: '3. Master Data',
+        items: [
+          { id: 'master_branches', label: 'Master Cabang & Lokasi', icon: 'map-pin' },
+          { id: 'master_packages', label: 'Master Kategori & Paket', icon: 'tags' },
+          { id: 'master_units', label: 'Master Unit PS & Perangkat', icon: 'tv' },
+          { id: 'master_products', label: 'Master Produk & Stok F&B', icon: 'box' },
+          { id: 'master_playbox', label: 'Master Unit Playbox', icon: 'briefcase', badge: 'ADD-ON', addonKey: 'has_playbox' },
+          { id: 'branch_transfers', label: 'Transfer Antar-Cabang', icon: 'arrow-left-right', badge: 'BUSINESS', businessOnly: true },
+          { id: 'master_employees', label: 'Master Karyawan & Akses', icon: 'users' }
+        ]
+      },
+      {
+        id: 'grp_report',
+        title: '4. Laporan & Analitik',
+        items: [
+          { id: 'reports', label: 'Laporan Keuangan & Analitik', icon: 'bar-chart-3' }
+        ]
+      },
+      {
+        id: 'grp_saas',
+        title: '5. Pengaturan SaaS',
+        items: [
+          { id: 'saas_billing', label: 'Profil & Langganan SaaS', icon: 'crown' }
+        ]
+      }
+    ];
+
+    const ALL_MENU_IDS = NAV_GROUPS.flatMap(g => g.items.map(i => i.id));
+
+    /* =========================================================
+       2. CENTRALIZED APPLICATION STATE
+    ========================================================= */
+    const state = {
+      theme: localStorage.getItem('playrent_theme') || 'light',
+      currentView: 'dashboard',
+      currentUserId: 'emp-1',
+      isOffline: false,
+      offlineQueue: [],
+      massPaused: false,
+
+      // Sidebar Expand/Collapse State
+      sidebarGroups: {
+        grp_ops: true,
+        grp_addon: true,
+        grp_master: false,
+        grp_report: true,
+        grp_saas: true
+      },
+
+      // SaaS Subscription & Add-On Flags (v1.8)
+      saas: {
+        plan: 'pro', // 'starter' | 'pro' | 'business'
+        billingCycle: 'monthly',
+        has_cms: true,
+        has_playbox: true,
+        customDomain: 'arenaps.id',
+        subscriptionEndsAt: '2027-01-09'
+      },
+
+      activeBranchId: 'br-sda',
+
+      // 3 Realistic Indonesian Branches
+      branches: [
+        { id: 'br-sda', code: 'SDA-01', name: 'Cabang Pusat - Sidoarjo', address: 'Jl. Pahlawan No. 45, Sukodono, Sidoarjo', phone: '0812-3456-7890', hours: '09:00 - 02:00 WIB', isMain: true, active: true },
+        { id: 'br-sby', code: 'SBY-02', name: 'Cabang Surabaya Barat', address: 'Jl. HR Muhammad No. 88, Dukuh Pakis, Surabaya', phone: '0813-9876-5432', hours: '10:00 - 02:00 WIB', isMain: false, active: true },
+        { id: 'br-grs', code: 'GRS-03', name: 'Cabang Gresik Kota', address: 'Jl. Dr. Wahidin Sudirohusodo No. 19, Gresik', phone: '0856-2233-4455', hours: '10:00 - 01:00 WIB', isMain: false, active: true }
+      ],
+
+      // Staff Accounts with Granular Menu Permissions
+      employees: [
+        {
+          id: 'emp-1', name: 'Rohmad', initials: 'RH', email: 'owner@arenaps.id', role: 'owner',
+          branchId: 'all', branchName: 'Semua Cabang', active: true,
+          permissions: [...ALL_MENU_IDS]
+        },
+        {
+          id: 'emp-2', name: 'Budi (Kasir 1)', initials: 'BD', email: 'budi@arenaps.id', role: 'operator',
+          branchId: 'br-sda', branchName: 'Cabang Pusat - Sidoarjo', active: true,
+          permissions: ['dashboard', 'pos_fnb', 'history', 'shift', 'expenses', 'playbox', 'playbox_history']
+        },
+        {
+          id: 'emp-3', name: 'Siti (Kasir 2)', initials: 'ST', email: 'siti@arenaps.id', role: 'operator',
+          branchId: 'br-sby', branchName: 'Cabang Surabaya Barat', active: true,
+          permissions: ['dashboard', 'pos_fnb', 'history', 'shift']
+        },
+        {
+          id: 'emp-4', name: 'Andi (Manajer Cabang)', initials: 'AN', email: 'andi@arenaps.id', role: 'branch_manager',
+          branchId: 'br-sda', branchName: 'Cabang Pusat - Sidoarjo', active: true,
+          permissions: ['dashboard', 'pos_fnb', 'history', 'shift', 'expenses', 'playbox', 'playbox_history', 'master_units', 'master_products', 'reports']
+        }
+      ],
+
+      // Console Categories & Packages
+      categories: [
+        { id: 'cat-ps4', name: 'PS4 Pro', hourlyRate: 10000, desc: 'TV 43" 4K + 2 Stik Ori' },
+        { id: 'cat-ps5', name: 'PS5 Digital', hourlyRate: 15000, desc: 'TV 50" 4K 120Hz + DualSense' },
+        { id: 'cat-vip', name: 'VIP Room PS5', hourlyRate: 25000, desc: 'Ruang AC Privat + Sofa + TV 65"' },
+        { id: 'cat-pc', name: 'PC Gaming RTX', hourlyRate: 12000, desc: 'RTX 4060 + Monitor 180Hz' }
+      ],
+      packages: [
+        { id: 'pkg-1', categoryId: 'cat-ps4', name: 'Paket 2 Jam PS4', type: 'regular', durationMin: 120, price: 18000 },
+        { id: 'pkg-2', categoryId: 'cat-ps4', name: 'Paket Malam PS4 (22:00-06:00)', type: 'night', durationMin: 480, price: 45000 },
+        { id: 'pkg-3', categoryId: 'cat-ps5', name: 'Paket 2 Jam PS5', type: 'regular', durationMin: 120, price: 28000 },
+        { id: 'pkg-4', categoryId: 'cat-ps5', name: 'Paket 3 Jam PS5', type: 'regular', durationMin: 180, price: 40000 },
+        { id: 'pkg-5', categoryId: 'cat-vip', name: 'Paket 2 Jam VIP', type: 'regular', durationMin: 120, price: 45000 },
+        { id: 'pkg-6', categoryId: 'cat-pc', name: 'Paket 3 Jam PC Gaming', type: 'regular', durationMin: 180, price: 32000 }
+      ],
+
+      // Rental Units (including Preparing, Prepaid Occupied, Postpaid Warning <=10m, Open Billing, Paused, Available)
+      units: [
+        {
+          id: 'u-1', branchId: 'br-sda', code: 'TV-01', name: 'PS5 Arena 01', categoryId: 'cat-ps5',
+          status: 'occupied', controlType: 'android_tv_agent', isOnline: true, tvLocked: false,
+          session: {
+            customer: 'Budi Santoso', billingType: 'package', packageName: 'Paket 2 Jam PS5',
+            paymentMode: 'postpaid', paymentStatus: 'unpaid', paymentMethod: null,
+            totalSec: 7200, remainingSec: 495, elapsedSec: 6705, pausedMin: 0,
+            rentalAmount: 28000, fnbAmount: 14000, fnbPaidAmount: 0,
+            fnbItems: [{ name: 'Indomie Goreng Telur', qty: 1, price: 10000, paid: false }, { name: 'Es Teh Manis', qty: 1, price: 4000, paid: false }]
+          }
+        },
+        {
+          id: 'u-2', branchId: 'br-sda', code: 'TV-02', name: 'PS5 Arena 02', categoryId: 'cat-ps5',
+          status: 'preparing', controlType: 'android_tv_agent', isOnline: true, tvLocked: true,
+          prepSec: 145, // 02:25 remaining preparation phase
+          prepChecklist: { tv: true, console: true, stick: false },
+          session: {
+            customer: 'Raka & Dika', billingType: 'package', packageName: 'Paket 3 Jam PS5',
+            paymentMode: 'prepaid', paymentStatus: 'paid', paymentMethod: 'qris',
+            totalSec: 10800, remainingSec: 10800, elapsedSec: 0, pausedMin: 0,
+            rentalAmount: 40000, fnbAmount: 12000, fnbPaidAmount: 12000,
+            fnbItems: [{ name: 'Kopi Susu Gula Aren', qty: 1, price: 12000, paid: true }]
+          }
+        },
+        {
+          id: 'u-3', branchId: 'br-sda', code: 'TV-03', name: 'VIP Room 01', categoryId: 'cat-vip',
+          status: 'occupied', controlType: 'android_tv_agent', isOnline: true, tvLocked: false,
+          session: {
+            customer: 'Kelompok Reza', billingType: 'package', packageName: 'Paket 2 Jam VIP',
+            paymentMode: 'prepaid', paymentStatus: 'paid', paymentMethod: 'cash',
+            totalSec: 7200, remainingSec: 4620, elapsedSec: 2580, pausedMin: 0,
+            rentalAmount: 45000, fnbAmount: 24000, fnbPaidAmount: 24000,
+            fnbItems: [{ name: 'Kentang Goreng Crispy', qty: 2, price: 12000, paid: true }]
+          }
+        },
+        {
+          id: 'u-4', branchId: 'br-sda', code: 'TV-04', name: 'PS4 Pro 04', categoryId: 'cat-ps4',
+          status: 'occupied', controlType: 'esp8266_ir', isOnline: true, tvLocked: false,
+          session: {
+            customer: 'Dimas Pratama', billingType: 'open_billing', packageName: 'Open Billing',
+            paymentMode: 'postpaid', paymentStatus: 'unpaid', paymentMethod: null,
+            totalSec: 0, remainingSec: 0, elapsedSec: 4520, pausedMin: 0,
+            rentalAmount: 15000, fnbAmount: 4000, fnbPaidAmount: 0,
+            fnbItems: [{ name: 'Es Teh Manis', qty: 1, price: 4000, paid: false }]
+          }
+        },
+        {
+          id: 'u-5', branchId: 'br-sda', code: 'TV-05', name: 'PS4 Pro 05', categoryId: 'cat-ps4',
+          status: 'available', controlType: 'esp8266_ir', isOnline: true, tvLocked: true, session: null
+        },
+        {
+          id: 'u-6', branchId: 'br-sda', code: 'TV-06', name: 'PC Gaming 01', categoryId: 'cat-pc',
+          status: 'paused', controlType: 'windows_pc_agent', isOnline: true, tvLocked: true,
+          session: {
+            customer: 'Fajar Ramadhan', billingType: 'package', packageName: 'Paket 3 Jam PC Gaming',
+            paymentMode: 'postpaid', paymentStatus: 'unpaid', paymentMethod: null,
+            totalSec: 10800, remainingSec: 6400, elapsedSec: 4400, pausedMin: 5,
+            rentalAmount: 32000, fnbAmount: 0, fnbPaidAmount: 0, fnbItems: []
+          }
+        },
+        {
+          id: 'u-7', branchId: 'br-sby', code: 'TV-07', name: 'PS5 Surabaya 01', categoryId: 'cat-ps5',
+          status: 'occupied', controlType: 'android_tv_agent', isOnline: true, tvLocked: false,
+          session: {
+            customer: 'Andi Wijaya', billingType: 'package', packageName: 'Paket 3 Jam PS5',
+            paymentMode: 'prepaid', paymentStatus: 'paid', paymentMethod: 'transfer',
+            totalSec: 10800, remainingSec: 5300, elapsedSec: 5500, pausedMin: 0,
+            rentalAmount: 40000, fnbAmount: 8000, fnbPaidAmount: 8000, fnbItems: [{ name: 'Es Teh Manis', qty: 2, price: 4000, paid: true }]
+          }
+        },
+        {
+          id: 'u-8', branchId: 'br-sby', code: 'TV-08', name: 'PS4 Surabaya 02', categoryId: 'cat-ps4',
+          status: 'available', controlType: 'esp8266_ir', isOnline: true, tvLocked: true, session: null
+        },
+        {
+          id: 'u-9', branchId: 'br-grs', code: 'TV-09', name: 'PS5 Gresik 01', categoryId: 'cat-ps5',
+          status: 'available', controlType: 'android_tv_agent', isOnline: true, tvLocked: true, session: null
+        }
+      ],
+
+      // F&B Products with per-branch stocks
+      products: [
+        { id: 'prd-1', name: 'Indomie Goreng Telur', category: 'food', price: 10000, stocks: { 'br-sda': 24, 'br-sby': 18, 'br-grs': 15 } },
+        { id: 'prd-2', name: 'Kentang Goreng Crispy', category: 'food', price: 12000, stocks: { 'br-sda': 15, 'br-sby': 12, 'br-grs': 10 } },
+        { id: 'prd-3', name: 'Es Teh Manis', category: 'beverage', price: 4000, stocks: { 'br-sda': 48, 'br-sby': 35, 'br-grs': 30 } },
+        { id: 'prd-4', name: 'Kopi Susu Gula Aren', category: 'beverage', price: 12000, stocks: { 'br-sda': 20, 'br-sby': 14, 'br-grs': 12 } },
+        { id: 'prd-5', name: 'Air Mineral 600ml', category: 'beverage', price: 5000, stocks: { 'br-sda': 40, 'br-sby': 30, 'br-grs': 25 } },
+        { id: 'prd-6', name: 'Thumb Grip Stik PS5', category: 'accessory', price: 15000, stocks: { 'br-sda': 10, 'br-sby': 6, 'br-grs': 8 } }
+      ],
+      posCart: [],
+      posPayMethod: 'cash',
+      posCashReceived: 0,
+      posUnitPayMode: 'unit_bill', // 'unit_bill' | 'pay_now'
+
+      // Transaction History (Billing + POS)
+      transactions: [
+        { id: 'INV-261209-001', branchId: 'br-sda', source: 'billing', unitCode: 'TV-05', customer: 'Bagus Saputra', billingType: 'package', paymentMode: 'postpaid', rentalAmount: 18000, fnbAmount: 14000, total: 32000, paymentMethod: 'qris', status: 'completed', isOfflineSynced: false, time: '10:15 WIB' },
+        { id: 'INV-261209-002', branchId: 'br-sda', source: 'billing', unitCode: 'TV-01', customer: 'Hendra K.', billingType: 'open_billing', paymentMode: 'postpaid', rentalAmount: 30000, fnbAmount: 12000, total: 42000, paymentMethod: 'cash', status: 'completed', isOfflineSynced: true, time: '11:05 WIB' },
+        { id: 'INV-261209-003', branchId: 'br-sda', source: 'billing', unitCode: 'TV-03', customer: 'Kelompok Reza', billingType: 'package', paymentMode: 'prepaid', rentalAmount: 45000, fnbAmount: 24000, total: 69000, paymentMethod: 'cash', status: 'completed', isOfflineSynced: false, time: '11:45 WIB' },
+        { id: 'INV-FNB-004', branchId: 'br-sda', source: 'pos', unitCode: 'WALK-IN', customer: 'Pembeli Langsung', billingType: 'fnb_only', paymentMode: 'prepaid', rentalAmount: 0, fnbAmount: 26000, total: 26000, paymentMethod: 'qris', status: 'completed', isOfflineSynced: false, time: '12:10 WIB' },
+        { id: 'INV-261209-005', branchId: 'br-sby', source: 'billing', unitCode: 'TV-07', customer: 'Andi Wijaya', billingType: 'package', paymentMode: 'prepaid', rentalAmount: 40000, fnbAmount: 8000, total: 48000, paymentMethod: 'transfer', status: 'completed', isOfflineSynced: false, time: '11:40 WIB' }
+      ],
+      historyFilter: { method: 'all', type: 'all' },
+
+      // Shift & Separate Expenses
+      shift: {
+        id: 'SHF-261209-S2',
+        status: 'open',
+        cashier: 'Rohmad',
+        openedAt: '09:00 WIB',
+        openingCash: 250000,
+        closedHistory: [
+          { id: 'SHF-261208-S3', date: '08 Des 2026', cashier: 'Budi (Kasir 1)', expected: 640000, actual: 640000, discrepancy: 0 },
+          { id: 'SHF-261208-S2', date: '08 Des 2026', cashier: 'Siti (Kasir 2)', expected: 515000, actual: 510000, discrepancy: -5000 }
+        ]
+      },
+      expenses: [
+        { id: 'EXP-001', branchId: 'br-sda', category: 'fnb_restock', desc: 'Beli Galon, Es Batu & Mie Instan', amount: 45000, source: 'cash_drawer', time: '10:30 WIB', date: '09 Des 2026' },
+        { id: 'EXP-002', branchId: 'br-sda', category: 'maintenance', desc: 'Baterai Remote TV & Kabel HDMI', amount: 35000, source: 'cash_drawer', time: '11:15 WIB', date: '09 Des 2026' },
+        { id: 'EXP-003', branchId: 'br-sda', category: 'electricity', desc: 'Token Listrik Prabayar Ruang VIP', amount: 200000, source: 'bank', time: '09:20 WIB', date: '09 Des 2026' }
+      ],
+      expenseFilter: 'all',
+
+      // Add-On Playbox Units (Live Card Grid like Billing PS!)
+      playboxUnits: [
+        {
+          id: 'pbx-1', branchId: 'br-sda', code: 'PBX-01', name: 'Playbox PS5 Portable #1',
+          console: 'PS5 Digital + Monitor 24" + 2 Stik', dailyRate: 150000, weeklyRate: 850000, lateFeePerHour: 15000,
+          status: 'overdue',
+          booking: {
+            code: 'PBK-2612-01', customer: 'Kevin Sanjaya', phone: '0812-9988-7766',
+            idType: 'KTP', idNumber: '3578012304950001', start: '08 Des 11:00', due: '09 Des 11:00',
+            totalSec: 86400, remainingSec: -8100, // Overdue 2h 15m
+            baseAmount: 150000, deliveryFee: 15000, lateFee: 30000, paymentStatus: 'dp', paidAmount: 50000,
+            checklistOut: ['Konsol PS5', 'Monitor 24"', '2 Stik DualSense', 'Kabel HDMI & Power', 'Tas Hardcase']
+          }
+        },
+        {
+          id: 'pbx-2', branchId: 'br-sda', code: 'PBX-02', name: 'Playbox PS4 Pro #2',
+          console: 'PS4 Pro + Monitor 22" + 2 Stik', dailyRate: 100000, weeklyRate: 550000, lateFeePerHour: 10000,
+          status: 'rented',
+          booking: {
+            code: 'PBK-2612-02', customer: 'Galih Prakoso', phone: '0857-4455-6677',
+            idType: 'SIM', idNumber: '940212345678', start: '09 Des 08:00', due: '10 Des 08:00',
+            totalSec: 86400, remainingSec: 66800,
+            baseAmount: 100000, deliveryFee: 0, lateFee: 0, paymentStatus: 'paid', paidAmount: 100000,
+            checklistOut: ['Konsol PS4 Pro', 'Monitor 22"', '2 Stik DS4', 'Kabel HDMI & Power', 'Tas']
+          }
+        },
+        {
+          id: 'pbx-3', branchId: 'br-sda', code: 'PBX-03', name: 'Playbox PS5 Portable #3',
+          console: 'PS5 Digital + Monitor 24" + 2 Stik', dailyRate: 150000, weeklyRate: 850000, lateFeePerHour: 15000,
+          status: 'booked',
+          booking: {
+            code: 'PBK-2612-03', customer: 'Nadia Putri', phone: '0856-1122-3344',
+            idType: 'KTP', idNumber: '3515084405990003', start: '09 Des 16:00', due: '10 Des 16:00',
+            totalSec: 86400, remainingSec: 86400,
+            baseAmount: 150000, deliveryFee: 20000, lateFee: 0, paymentStatus: 'dp', paidAmount: 75000,
+            checklistOut: []
+          }
+        },
+        {
+          id: 'pbx-4', branchId: 'br-sda', code: 'PBX-04', name: 'Playbox PS4 Pro #4',
+          console: 'PS4 Pro + Monitor 22" + 2 Stik', dailyRate: 100000, weeklyRate: 550000, lateFeePerHour: 10000,
+          status: 'available', booking: null
+        },
+        {
+          id: 'pbx-5', branchId: 'br-sby', code: 'PBX-05', name: 'Playbox PS5 Surabaya #1',
+          console: 'PS5 Digital + Monitor 24" + 2 Stik', dailyRate: 150000, weeklyRate: 850000, lateFeePerHour: 15000,
+          status: 'available', booking: null
+        }
+      ],
+      playboxFilter: 'all',
+      playboxSearch: '',
+
+      // New: History Sewa Playbox
+      playboxHistory: [
+        {
+          id: 'PBK-2612-00', branchId: 'br-sda', unitCode: 'PBX-04', customer: 'Arif Hidayat', phone: '0813-7788-9900',
+          idType: 'KTP', period: '07 Des 15:00 → 08 Des 16:30', baseAmount: 100000, deliveryFee: 15000, lateFee: 20000, damageFee: 0,
+          grandTotal: 135000, paymentMethod: 'cash', status: 'returned',
+          checklistOut: ['Konsol PS4 Pro', 'Monitor 22"', '2 Stik DS4', 'Kabel HDMI & Power', 'Tas'],
+          checklistIn: ['Konsol PS4 Pro', 'Monitor 22"', '2 Stik DS4', 'Kabel HDMI & Power', 'Tas'],
+          notes: 'Unit kembali mulus, terlambat 1.5 jam.'
+        },
+        {
+          id: 'PBK-2611-98', branchId: 'br-sda', unitCode: 'PBX-01', customer: 'Bayu Setiawan', phone: '0812-3344-5566',
+          idType: 'SIM', period: '06 Des 10:00 → 07 Des 09:45', baseAmount: 150000, deliveryFee: 0, lateFee: 0, damageFee: 0,
+          grandTotal: 150000, paymentMethod: 'qris', status: 'returned',
+          checklistOut: ['Konsol PS5', 'Monitor 24"', '2 Stik DualSense', 'Kabel HDMI & Power', 'Tas Hardcase'],
+          checklistIn: ['Konsol PS5', 'Monitor 24"', '2 Stik DualSense', 'Kabel HDMI & Power', 'Tas Hardcase'],
+          notes: 'Tepat waktu, kelengkapan 100%.'
+        },
+        {
+          id: 'PBK-2611-95', branchId: 'br-sby', unitCode: 'PBX-05', customer: 'Ferry Gunawan', phone: '0852-9900-1122',
+          idType: 'KTP', period: '05 Des 18:00 → Dibatalkan', baseAmount: 150000, deliveryFee: 0, lateFee: 0, damageFee: 0,
+          grandTotal: 0, paymentMethod: 'transfer', status: 'cancelled',
+          checklistOut: [], checklistIn: [], notes: 'Dibatalkan penyewa sebelum serah terima.'
+        }
+      ],
+      pbHistFilter: { status: 'all', method: 'all', search: '' },
+
+      // Business Exclusive: Branch Transfers
+      transfers: [
+        { id: 'TRF-2612-01', from: 'Cabang Pusat - Sidoarjo', to: 'Cabang Surabaya Barat', item: 'Indomie Goreng Telur', type: 'product', qty: 10, status: 'completed', date: '09 Des 2026' },
+        { id: 'TRF-2612-02', from: 'Cabang Pusat - Sidoarjo', to: 'Cabang Gresik Kota', item: 'Stik DualSense Cadangan', type: 'console_unit', qty: 2, status: 'pending', date: '09 Des 2026' }
+      ],
+
+      // Add-On CMS Frontpage Settings
+      cms: {
+        siteTitle: 'Arena PlayStation Lounge',
+        heroTitle: 'Main PS5 4K 120Hz & VIP Room Ternyaman di Kotamu',
+        heroSubtitle: 'Nikmati pengalaman gaming bebas lag, stik original terawat, F&B lengkap, dan layanan sewa Playbox antar ke rumah.',
+        whatsapp: '6281234567890',
+        games: ['EA Sports FC 26', 'eFootball 2026', 'GTA V Next-Gen', 'Mortal Kombat 1', 'NBA 2K26', 'Spider-Man 2', 'Tekken 8', 'Gran Turismo 7']
+      },
+      publicSelectedBranchId: 'br-sda',
+      reportTab: 'overview'
+    };
+
+    /* =========================================================
+       3. HELPERS & PERMISSION ENGINE
+    ========================================================= */
+    function formatRp(num) {
+      return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID');
+    }
+
+    function formatTimer(sec) {
+      const s = Math.max(0, Math.floor(Math.abs(sec)));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${h}:${m}:${r}`;
+    }
+
+    function getCurrentUser() {
+      return state.employees.find(e => e.id === state.currentUserId) || state.employees[0];
+    }
+
+    function hasPermission(menuId) {
+      const user = getCurrentUser();
+      if (user.role === 'owner') return true;
+      return Array.isArray(user.permissions) && user.permissions.includes(menuId);
+    }
+
+    function getCategory(catId) {
+      return state.categories.find(c => c.id === catId) || state.categories[0];
+    }
+
+    function getBranch(branchId) {
+      return state.branches.find(b => b.id === branchId) || state.branches[0];
+    }
+
+    function canControlTv() {
+      return state.saas.plan === 'pro' || state.saas.plan === 'business';
+    }
+
+    function filterByActiveBranch(list) {
+      if (state.activeBranchId === 'all') return list;
+      return list.filter(item => item.branchId === state.activeBranchId);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        info: 'bg-blue-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100">✕</button>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function openModal(title, bodyHtml, footerHtml = '') {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      document.getElementById('modal-footer').innerHTML = footerHtml || `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Tutup</button>`;
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    /* =========================================================
+       4. THEME, ACCOUNT SWITCHER, BRANCH, & OFFLINE CONTROLS
+    ========================================================= */
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      localStorage.setItem('playrent_theme', state.theme);
+      const iconEl = document.getElementById('theme-icon');
+      if (iconEl) {
+        iconEl.setAttribute('data-lucide', state.theme === 'dark' ? 'sun' : 'moon');
+        lucide.createIcons();
+      }
+      if (!document.getElementById('public-frontpage').classList.contains('hidden')) {
+        renderPublicFrontpage();
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      applyTheme();
+    }
+
+    function toggleMobileSidebar(show) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      sb.classList.toggle('-translate-x-full', !show);
+      bd.classList.toggle('hidden', !show);
+    }
+
+    function toggleProfileMenu(force) {
+      const dd = document.getElementById('profile-dropdown');
+      if (typeof force === 'boolean') dd.classList.toggle('hidden', !force);
+      else dd.classList.toggle('hidden');
+    }
+
+    function renderProfileMenu() {
+      const user = getCurrentUser();
+      document.getElementById('profile-avatar').textContent = user.initials;
+      document.getElementById('profile-name').textContent = user.name;
+      document.getElementById('profile-role-label').textContent =
+        user.role === 'owner' ? 'Owner' : user.role === 'branch_manager' ? 'Manajer Cabang' : 'Kasir / Operator';
+
+      const listEl = document.getElementById('profile-account-list');
+      listEl.innerHTML = state.employees.map(emp => {
+        const active = emp.id === state.currentUserId;
+        return `
+          <button onclick="switchUserAccount('${emp.id}')" class="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs hover:bg-elevated text-left ${active ? 'bg-elevated font-bold' : ''}">
+            <div>
+              <div>${emp.name}</div>
+              <div class="text-[10px] text-secondary">${emp.role === 'owner' ? 'Akses Penuh' : emp.permissions.length + ' menu diizinkan'}</div>
+            </div>
+            ${active ? '<span class="text-emerald-500 font-bold">✓</span>' : ''}
+          </button>`;
+      }).join('');
+    }
+
+    function switchUserAccount(empId) {
+      state.currentUserId = empId;
+      const user = getCurrentUser();
+      if (user.role !== 'owner' && user.branchId !== 'all') {
+        state.activeBranchId = user.branchId;
+      }
+      toggleProfileMenu(false);
+      // Redirect if current view is not permitted
+      if (!hasPermission(state.currentView)) {
+        const firstAllowed = user.permissions[0] || 'dashboard';
+        state.currentView = firstAllowed;
+      }
+      renderProfileMenu();
+      renderBranchSwitcher();
+      renderSidebar();
+      renderMainView();
+      showToast(`Login simulasi sebagai ${user.name} (${user.role === 'owner' ? 'Owner' : user.permissions.length + ' menu aktif'})`, 'info');
+    }
+
+    function renderBranchSwitcher() {
+      const user = getCurrentUser();
+      const sel = document.getElementById('branch-switcher');
+      let opts = '';
+      if (user.role === 'owner') {
+        opts = state.branches.map(b => `<option value="${b.id}" ${state.activeBranchId === b.id ? 'selected' : ''}>${b.name}</option>`).join('');
+        if (state.saas.plan !== 'starter') {
+          opts += `<option value="all" ${state.activeBranchId === 'all' ? 'selected' : ''}>Semua Cabang (Konsolidasi)</option>`;
+        }
+      } else {
+        const br = getBranch(user.branchId);
+        opts = `<option value="${br.id}" selected>${br.name}</option>`;
+      }
+      sel.innerHTML = opts;
+    }
+
+    function changeBranch(val) {
+      state.activeBranchId = val;
+      renderMainView();
+    }
+
+    function toggleOfflineMode() {
+      state.isOffline = !state.isOffline;
+      updateConnectionUI();
+      showToast(
+        state.isOffline
+          ? 'Mode Offline Lokal (0% Internet) aktif. Transaksi disimpan ke IndexedDB lokal.'
+          : 'Koneksi Internet pulih! ' + (state.offlineQueue.length ? 'Klik Sinkronkan untuk unggah antrean lokal.' : 'Semua data sinkron.'),
+        state.isOffline ? 'warning' : 'success'
+      );
+      renderMainView();
+    }
+
+    function updateConnectionUI() {
+      const dot = document.getElementById('conn-dot');
+      const label = document.getElementById('conn-label');
+      const qBadge = document.getElementById('offline-queue-badge');
+      const syncBtn = document.getElementById('btn-sync-offline');
+
+      dot.className = state.isOffline ? 'w-2 h-2 rounded-full bg-amber-500 animate-pulse' : 'w-2 h-2 rounded-full bg-emerald-500';
+      label.textContent = state.isOffline ? 'Mode Offline Lokal' : 'Online';
+
+      if (state.offlineQueue.length > 0) {
+        qBadge.classList.remove('hidden');
+        qBadge.textContent = `${state.offlineQueue.length} antrean`;
+        syncBtn.classList.toggle('hidden', state.isOffline);
+        syncBtn.classList.toggle('flex', !state.isOffline);
+      } else {
+        qBadge.classList.add('hidden');
+        syncBtn.classList.add('hidden');
+        syncBtn.classList.remove('flex');
+      }
+    }
+
+    function syncOfflineQueue() {
+      const count = state.offlineQueue.length;
+      if (!count) return;
+      state.offlineQueue = [];
+      updateConnectionUI();
+      showToast(`${count} transaksi lokal berhasil disinkronkan ke server dengan validasi client_uuid!`, 'success');
+      renderMainView();
+    }
+
+    /* =========================================================
+       5. COLLAPSIBLE SIDEBAR (5 GROUPS, 17 MENUS)
+    ========================================================= */
+    function toggleSidebarGroup(groupId) {
+      state.sidebarGroups[groupId] = !state.sidebarGroups[groupId];
+      renderSidebar();
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      document.getElementById('sidebar-plan-badge').textContent = state.saas.plan.toUpperCase();
+
+      let html = '';
+      NAV_GROUPS.forEach(group => {
+        const visibleItems = group.items.filter(it => hasPermission(it.id));
+        if (!visibleItems.length) return;
+        const isOpen = !!state.sidebarGroups[group.id];
+        html += `
+          <div class="rounded-xl">
+            <button onclick="toggleSidebarGroup('${group.id}')" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-secondary hover:text-primary transition">
+              <span>${group.title}</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 group-chevron ${isOpen ? '' : 'collapsed'}"></i>
+            </button>
+            <div class="space-y-0.5 mt-1 ${isOpen ? '' : 'hidden'}">
+              ${visibleItems.map(item => {
+                const isLockedAddon = item.addonKey && !state.saas[item.addonKey];
+                const isLockedBiz = item.businessOnly && state.saas.plan !== 'business';
+                const isLocked = isLockedAddon || isLockedBiz;
+                const isActive = state.currentView === item.id;
+                let badgeHtml = '';
+                if (isLocked) {
+                  badgeHtml = `<span class="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/15 text-amber-500"><i data-lucide="lock" class="w-2.5 h-2.5"></i>${item.badge}</span>`;
+                } else if (item.badge) {
+                  badgeHtml = `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-indigo-500/15 text-indigo-500'}">${item.badge}</span>`;
+                }
+                return `
+                  <div onclick="navigateTo('${item.id}')" class="nav-item ${isActive ? 'active' : ''}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                      <span class="truncate">${item.label}</span>
+                    </div>
+                    ${badgeHtml}
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      });
+      nav.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function navigateTo(viewId) {
+      if (!hasPermission(viewId)) {
+        showToast('Akses menu ini dibatasi oleh Owner untuk akun Anda.', 'error');
+        return;
+      }
+      const allItems = NAV_GROUPS.flatMap(g => g.items);
+      const item = allItems.find(i => i.id === viewId);
+      if (item && item.addonKey && !state.saas[item.addonKey]) {
+        openSoftLockModal(item.label, item.addonKey);
+        return;
+      }
+      if (item && item.businessOnly && state.saas.plan !== 'business') {
+        openModal(
+          'Fitur Eksklusif Paket Business',
+          `<div class="text-center py-2 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-500 mx-auto flex items-center justify-center"><i data-lucide="crown" class="w-6 h-6"></i></div>
+            <p class="text-sm text-secondary">Fitur <strong>${item.label}</strong> hanya tersedia pada <strong>Paket Business</strong> (Rp 349.000/bln) yang mencakup Unlimited Cabang, Laporan Konsolidasi, Role Manajer Cabang, serta Gratis Bundling CMS & Playbox.</p>
+          </div>`,
+          `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Nanti Saja</button>
+           <button onclick="closeModal(); navigateTo('saas_billing');" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Upgrade ke Business</button>`
+        );
+        return;
+      }
+      state.currentView = viewId;
+      toggleMobileSidebar(false);
+      renderSidebar();
+      renderMainView();
+    }
+
+    function openSoftLockModal(featureName, addonKey) {
+      const price = addonKey === 'has_cms' ? 'Rp 49.000/bln' : 'Rp 59.000/bln';
+      openModal(
+        `Aktivasi Instan Add-On`,
+        `<div class="text-center py-2 space-y-3">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 mx-auto flex items-center justify-center"><i data-lucide="lock" class="w-6 h-6"></i></div>
+          <h4 class="font-bold text-base">${featureName} Terkunci (Soft-Lock)</h4>
+          <p class="text-xs text-secondary">Modul ini belum aktif pada langganan Anda. Data lama Anda tetap aman tersimpan. Aktifkan sekarang secara instan dengan biaya <strong>${price}</strong>.</p>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="activateAddonInstant('${addonKey}')" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Aktifkan Sekarang (Simulasi)</button>`
+      );
+    }
+
+    function activateAddonInstant(addonKey) {
+      state.saas[addonKey] = true;
+      closeModal();
+      renderSidebar();
+      showToast('Add-On berhasil diaktifkan secara instan tanpa downtime!', 'success');
+    }
+
+    /* =========================================================
+       6. MAIN VIEW ROUTER
+    ========================================================= */
+    function renderMainView() {
+      const container = document.getElementById('main-content');
+      if (!hasPermission(state.currentView)) {
+        container.innerHTML = `<div class="bg-surface border border-subtle rounded-2xl p-10 text-center space-y-2"><h2 class="font-extrabold text-lg">Akses Dibatasi</h2><p class="text-xs text-secondary">Owner tidak mengaktifkan hak akses menu ini untuk akun Anda.</p></div>`;
+        return;
+      }
+      switch (state.currentView) {
+        case 'dashboard': container.innerHTML = renderDashboard(); break;
+        case 'pos_fnb': container.innerHTML = renderPosFnb(); break;
+        case 'history': container.innerHTML = renderHistory(); break;
+        case 'shift': container.innerHTML = renderShift(); break;
+        case 'expenses': container.innerHTML = renderExpenses(); break;
+        case 'playbox': container.innerHTML = renderPlaybox(); break;
+        case 'playbox_history': container.innerHTML = renderPlayboxHistory(); break;
+        case 'cms': container.innerHTML = renderCmsEditor(); break;
+        case 'master_branches': container.innerHTML = renderMasterBranches(); break;
+        case 'master_packages': container.innerHTML = renderMasterPackages(); break;
+        case 'master_units': container.innerHTML = renderMasterUnits(); break;
+        case 'master_products': container.innerHTML = renderMasterProducts(); break;
+        case 'master_playbox': container.innerHTML = renderMasterPlaybox(); break;
+        case 'branch_transfers': container.innerHTML = renderBranchTransfers(); break;
+        case 'master_employees': container.innerHTML = renderMasterEmployees(); break;
+        case 'reports': container.innerHTML = renderReports(); break;
+        case 'saas_billing': container.innerHTML = renderSaasBilling(); break;
+      }
+      lucide.createIcons();
+    }
+
+    /* =========================================================
+       MENU 1: DASHBOARD & BILLING PS (PREPAID/POSTPAID + PREP PHASE)
+    ========================================================= */
+    function renderDashboard() {
+      const units = filterByActiveBranch(state.units);
+      const activeCount = units.filter(u => u.status === 'occupied').length;
+      const prepCount = units.filter(u => u.status === 'preparing').length;
+      const availCount = units.filter(u => u.status === 'available').length;
+      const warnCount = units.filter(u => u.status === 'occupied' && u.session.billingType === 'package' && u.session.remainingSec <= 600).length;
+      const shiftRevenue = filterByActiveBranch(state.transactions).reduce((a, b) => a + b.total, 0);
+      const tvAllowed = canControlTv();
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">Dashboard & Billing PS</h1>
+              <p class="text-xs text-secondary mt-0.5">Mendukung Fase Persiapan (TV/PS/Stik), Prepaid & Postpaid + F&B, serta kontrol WebSocket.</p>
+            </div>
+            <button onclick="toggleMassPause()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-sm ${state.massPaused ? 'bg-violet-600 text-white' : 'bg-rose-500/10 text-rose-600 border border-rose-500/30 hover:bg-rose-500 hover:text-white'}">
+              <i data-lucide="${state.massPaused ? 'play' : 'zap-off'}" class="w-4 h-4"></i>
+              <span>${state.massPaused ? 'Lanjutkan Semua Sesi (Listrik Nyala)' : 'Jeda Massal (Mati Listrik)'}</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary font-medium">Sedang Main</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-occupied">${activeCount} <span class="text-xs font-normal text-secondary">/ ${units.length}</span></div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary font-medium">Fase Persiapan</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-preparing">${prepCount}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary font-medium">Unit Tersedia</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-available">${availCount}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary font-medium">Sisa ≤ 10m</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-warning">${warnCount}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5 col-span-2 lg:col-span-1"><div class="text-[11px] text-secondary font-medium">Omzet Shift Ini</div><div class="text-xl font-extrabold font-mono-tabular mt-1">${formatRp(shiftRevenue)}</div></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+            ${units.map(u => renderUnitCard(u, tvAllowed)).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUnitCard(u, tvAllowed) {
+      const cat = getCategory(u.categoryId);
+      const isOccupied = u.status === 'occupied';
+      const isPreparing = u.status === 'preparing';
+      const isPaused = u.status === 'paused';
+      const isAvail = u.status === 'available';
+      const isWarn = isOccupied && u.session && u.session.billingType === 'package' && u.session.remainingSec <= 600;
+
+      let statusBadge = '';
+      if (isAvail) statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500">TERSEDIA</span>`;
+      else if (isPreparing) statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-600">PERSIAPAN</span>`;
+      else if (isWarn) statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500">SISA ≤ 10M</span>`;
+      else if (isOccupied) statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-500">SEDANG MAIN</span>`;
+      else statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-500">JEDA (PAUSED)</span>`;
+
+      let timerText = '00:00:00';
+      let timerSub = 'Siap digunakan';
+      let progressPct = 0;
+
+      if (isPreparing) {
+        timerText = formatTimer(u.prepSec || 0);
+        timerSub = `Persiapan TV, PS & Stik • ${u.session.packageName}`;
+      } else if (u.session) {
+        if (u.session.billingType === 'package') {
+          timerText = formatTimer(u.session.remainingSec);
+          progressPct = Math.min(100, Math.max(0, ((u.session.totalSec - u.session.remainingSec) / u.session.totalSec) * 100));
+          timerSub = `${u.session.packageName}${u.session.pausedMin ? ` • Jeda ${u.session.pausedMin}m` : ''}`;
+        } else {
+          timerText = formatTimer(u.session.elapsedSec);
+          progressPct = 100;
+          timerSub = `Open Billing • ${formatRp(cat.hourlyRate)}/jam`;
+        }
+      }
+
+      // Calculate unpaid remaining
+      let unpaidTotal = 0;
+      if (u.session) {
+        const unpaidRental = u.session.paymentStatus === 'paid' ? 0 : u.session.rentalAmount;
+        const unpaidFnb = Math.max(0, u.session.fnbAmount - (u.session.fnbPaidAmount || 0));
+        unpaidTotal = unpaidRental + unpaidFnb;
+      }
+
+      return `
+        <div class="bg-surface border border-subtle rounded-2xl p-4 flex flex-col justify-between gap-3 transition ${isWarn ? 'card-warning-pulse' : isPreparing ? 'border-cyan-500/60' : ''}">
+          <!-- Top -->
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono-tabular font-extrabold text-sm">${u.code}</span>
+                <span class="text-xs font-semibold text-secondary">${cat.name}</span>
+              </div>
+              <div class="text-xs text-secondary mt-0.5 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${u.isOnline && !state.isOffline ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                <span>${u.isOnline && !state.isOffline ? 'WS Online' : 'WS Offline'}</span>
+                <span>•</span>
+                <span class="truncate max-w-[115px]">${u.session ? u.session.customer : u.name}</span>
+              </div>
+            </div>
+            ${statusBadge}
+          </div>
+
+          <!-- Payment Mode Badge if active/preparing -->
+          ${u.session ? `
+            <div class="flex items-center justify-between text-[10px] font-bold">
+              ${u.session.paymentMode === 'prepaid'
+                ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600">LUNAS (PREPAID • ${(u.session.paymentMethod || 'cash').toUpperCase()})</span>`
+                : `<span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600">BELUM BAYAR (POSTPAID)</span>`
+              }
+              ${unpaidTotal > 0 && u.session.paymentMode === 'prepaid' ? `<span class="text-rose-500">F&B Tambahan: ${formatRp(unpaidTotal)}</span>` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Timer / Preparation Box -->
+          <div class="bg-elevated rounded-xl p-3 text-center">
+            <div id="timer-${u.id}" class="font-mono-tabular text-2xl font-extrabold tracking-tight ${isPreparing ? 'status-preparing' : isWarn ? 'status-warning' : isPaused ? 'status-paused' : isOccupied ? 'text-primary' : 'text-secondary'}">${timerText}</div>
+            <div class="text-[11px] text-secondary mt-0.5 truncate">${timerSub}</div>
+
+            ${isPreparing ? `
+              <!-- Interactive Preparation Checklist -->
+              <div class="mt-3 pt-2.5 border-t border-subtle text-left space-y-1.5 text-[11px]">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" ${u.prepChecklist.tv ? 'checked' : ''} onchange="togglePrepCheck('${u.id}','tv',this.checked)" class="rounded accent-cyan-600" />
+                  <span>Nyalakan TV & HDMI</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" ${u.prepChecklist.console ? 'checked' : ''} onchange="togglePrepCheck('${u.id}','console',this.checked)" class="rounded accent-cyan-600" />
+                  <span>Cek Konsol PS</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" ${u.prepChecklist.stick ? 'checked' : ''} onchange="togglePrepCheck('${u.id}','stick',this.checked)" class="rounded accent-cyan-600" />
+                  <span>Cek Stik / Controller (2x)</span>
+                </label>
+              </div>
+            ` : u.session ? `
+              <div class="w-full h-1.5 bg-surface rounded-full mt-2.5 overflow-hidden">
+                <div class="h-full rounded-full ${isWarn ? 'bg-amber-500' : isPaused ? 'bg-violet-500' : 'bg-blue-500'}" style="width: ${progressPct}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] mt-2 font-mono-tabular">
+                <span class="text-secondary">Sewa: <strong class="text-primary">${formatRp(u.session.rentalAmount)}</strong></span>
+                <span class="text-secondary">F&B: <strong class="text-primary">${formatRp(u.session.fnbAmount)}</strong></span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Actions -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="toggleTvLock('${u.id}')" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border border-subtle text-[11px] font-semibold transition ${tvAllowed ? 'bg-elevated hover:opacity-85' : 'opacity-60 cursor-not-allowed'}">
+                <i data-lucide="${tvAllowed ? (u.tvLocked ? 'lock' : 'unlock') : 'lock'}" class="w-3.5 h-3.5 ${u.tvLocked ? 'text-rose-500' : 'text-emerald-500'}"></i>
+                <span>${tvAllowed ? (u.tvLocked ? 'Layar Terkunci' : 'Layar Terbuka') : 'Kontrol TV (Pro)'}</span>
+              </button>
+              ${state.isOffline ? `<button onclick="openOfflinePinModal('${u.id}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-600 text-[11px] font-bold">PIN 6-Digit</button>` : ''}
+            </div>
+
+            ${isAvail ? `
+              <button onclick="openStartSessionModal('${u.id}')" class="w-full py-2 rounded-xl bg-accent text-white font-bold text-xs hover:opacity-90 transition flex items-center justify-center gap-1.5">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Mulai Sesi
+              </button>
+            ` : isPreparing ? `
+              <button onclick="startBillingFromPrep('${u.id}')" class="w-full py-2 rounded-xl bg-cyan-600 text-white font-bold text-xs hover:bg-cyan-700 transition flex items-center justify-center gap-1.5">
+                <i data-lucide="play-circle" class="w-4 h-4"></i> Mulai Billing Sekarang
+              </button>
+            ` : `
+              <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="openExtendModal('${u.id}')" class="py-1.5 rounded-xl bg-elevated hover:opacity-85 text-[11px] font-semibold">Extend</button>
+                <button onclick="openMoveUnitModal('${u.id}')" class="py-1.5 rounded-xl bg-elevated hover:opacity-85 text-[11px] font-semibold">Pindah</button>
+                <button onclick="togglePauseUnit('${u.id}')" class="py-1.5 rounded-xl bg-elevated hover:opacity-85 text-[11px] font-semibold">${isPaused ? 'Lanjut' : 'Jeda'}</button>
+                <button onclick="openQuickFnbModal('${u.id}')" class="py-1.5 rounded-xl bg-elevated hover:opacity-85 text-[11px] font-semibold">+F&B</button>
+              </div>
+              <button onclick="openCheckoutModal('${u.id}')" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition">
+                ${unpaidTotal === 0 ? 'Selesai Sesi (Sudah Lunas)' : `Bayar & Selesai (${formatRp(unpaidTotal)})`}
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePrepCheck(unitId, key, checked) {
+      const u = state.units.find(x => x.id === unitId);
+      if (u && u.prepChecklist) u.prepChecklist[key] = checked;
+    }
+
+    function startBillingFromPrep(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      if (!u) return;
+      u.status = 'occupied';
+      u.prepSec = 0;
+      u.tvLocked = false;
+      renderMainView();
+      showToast(`Fase persiapan ${u.code} selesai! Timer billing utama berjalan & layar TV dibuka.`, 'success');
+    }
+
+    /* Start Session Modal with Prepaid/Postpaid, F&B Order, & Preparation Phase */
+    let tempStartFnb = {};
+    function openStartSessionModal(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const cat = getCategory(u.categoryId);
+      const pkgs = state.packages.filter(p => p.categoryId === u.categoryId);
+      tempStartFnb = {};
+
+      openModal(
+        `Mulai Sesi — ${u.code} (${cat.name})`,
+        `<div class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Nama Pelanggan</label>
+              <input id="m-cust-name" type="text" class="app-input" value="Pelanggan Baru" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Tipe Billing</label>
+              <select id="m-bill-type" onchange="syncStartModalUI('${unitId}')" class="app-input">
+                <option value="package">Paket Reguler / Malam</option>
+                <option value="open_billing">Open Billing (${formatRp(cat.hourlyRate)}/jam)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="m-pkg-wrap">
+            <label class="block text-xs font-semibold mb-1">Pilih Paket</label>
+            <select id="m-pkg-id" onchange="updateStartModalTotals('${unitId}')" class="app-input">
+              ${pkgs.map(p => `<option value="${p.id}" data-price="${p.price}">${p.name} — ${formatRp(p.price)}</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- Prepaid vs Postpaid -->
+          <div class="p-3 rounded-xl bg-elevated space-y-2.5">
+            <label class="block text-xs font-bold">Mode Pembayaran</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-surface border border-subtle cursor-pointer text-xs font-semibold">
+                <input type="radio" name="m-pay-mode" id="m-mode-prepaid" value="prepaid" checked onchange="syncStartModalUI('${unitId}')" />
+                <span>Prepaid (Bayar di Muka)</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-surface border border-subtle cursor-pointer text-xs font-semibold">
+                <input type="radio" name="m-pay-mode" id="m-mode-postpaid" value="postpaid" onchange="syncStartModalUI('${unitId}')" />
+                <span>Postpaid (Bayar Akhir)</span>
+              </label>
+            </div>
+            <div id="m-prepaid-method-wrap">
+              <label class="block text-[11px] font-semibold text-secondary mb-1">Metode Pembayaran Prepaid</label>
+              <select id="m-prepaid-method" class="app-input !py-1.5 !text-xs">
+                <option value="cash">Tunai (Cash)</option>
+                <option value="qris">QRIS</option>
+                <option value="transfer">Transfer Bank</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Optional F&B Order Inside Billing Modal -->
+          <div class="border border-subtle rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold">Pesan Makanan & Minuman (Opsional)</span>
+              <span id="m-fnb-sub" class="font-mono-tabular text-xs font-bold text-accent">Rp 0</span>
+            </div>
+            <div class="max-h-32 overflow-y-auto divide-y divide-subtle">
+              ${state.products.slice(0, 5).map(p => `
+                <div class="py-1.5 flex items-center justify-between text-xs">
+                  <div>
+                    <div class="font-semibold">${p.name}</div>
+                    <div class="text-[10px] font-mono-tabular text-secondary">${formatRp(p.price)}</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="adjustStartFnb('${p.id}', -1, '${unitId}')" class="w-6 h-6 rounded-md bg-elevated font-bold">-</button>
+                    <span id="m-fnb-qty-${p.id}" class="font-mono-tabular w-4 text-center font-bold">0</span>
+                    <button type="button" onclick="adjustStartFnb('${p.id}', 1, '${unitId}')" class="w-6 h-6 rounded-md bg-elevated font-bold">+</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Preparation Phase Toggle -->
+          <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-cyan-700 dark:text-cyan-400 cursor-pointer">
+              <input id="m-prep-toggle" type="checkbox" checked class="rounded accent-cyan-600" />
+              <span>Aktifkan Fase Persiapan (TV, PS, Stik)</span>
+            </label>
+            <select id="m-prep-dur" class="app-input !w-auto !py-1 !text-xs">
+              <option value="120">2 Menit</option>
+              <option value="180" selected>3 Menit</option>
+              <option value="300">5 Menit</option>
+            </select>
+          </div>
+
+          <!-- Grand Total Preview -->
+          <div class="p-3 rounded-xl bg-elevated flex items-center justify-between text-sm font-extrabold">
+            <span>Estimasi Grand Total</span>
+            <span id="m-start-grand" class="font-mono-tabular text-accent">Rp 0</span>
+          </div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="confirmStartSession('${unitId}')" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Konfirmasi & Mulai</button>`
+      );
+      syncStartModalUI(unitId);
+    }
+
+    function adjustStartFnb(prodId, delta, unitId) {
+      tempStartFnb[prodId] = Math.max(0, (tempStartFnb[prodId] || 0) + delta);
+      const el = document.getElementById(`m-fnb-qty-${prodId}`);
+      if (el) el.textContent = tempStartFnb[prodId];
+      updateStartModalTotals(unitId);
+    }
+
+    function syncStartModalUI(unitId) {
+      const billType = document.getElementById('m-bill-type').value;
+      const pkgWrap = document.getElementById('m-pkg-wrap');
+      const preRadio = document.getElementById('m-mode-prepaid');
+      const postRadio = document.getElementById('m-mode-postpaid');
+      const methodWrap = document.getElementById('m-prepaid-method-wrap');
+
+      if (billType === 'open_billing') {
+        pkgWrap.classList.add('hidden');
+        preRadio.disabled = true;
+        postRadio.checked = true;
+        methodWrap.classList.add('hidden');
+      } else {
+        pkgWrap.classList.remove('hidden');
+        preRadio.disabled = false;
+        methodWrap.classList.toggle('hidden', !preRadio.checked);
+      }
+      updateStartModalTotals(unitId);
+    }
+
+    function updateStartModalTotals(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const cat = getCategory(u.categoryId);
+      const billType = document.getElementById('m-bill-type').value;
+      let rentalAmt = cat.hourlyRate;
+      if (billType === 'package') {
+        const sel = document.getElementById('m-pkg-id');
+        rentalAmt = parseInt(sel.options[sel.selectedIndex]?.dataset.price || 0, 10);
+      }
+      let fnbAmt = 0;
+      Object.entries(tempStartFnb).forEach(([pid, qty]) => {
+        const p = state.products.find(x => x.id === pid);
+        if (p && qty > 0) fnbAmt += p.price * qty;
+      });
+      document.getElementById('m-fnb-sub').textContent = formatRp(fnbAmt);
+      document.getElementById('m-start-grand').textContent = formatRp(rentalAmt + fnbAmt);
+    }
+
+    function confirmStartSession(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const cat = getCategory(u.categoryId);
+      const customer = document.getElementById('m-cust-name').value.trim() || 'Pelanggan';
+      const billType = document.getElementById('m-bill-type').value;
+      const payMode = document.getElementById('m-mode-prepaid').checked ? 'prepaid' : 'postpaid';
+      const payMethod = payMode === 'prepaid' ? document.getElementById('m-prepaid-method').value : null;
+      const usePrep = document.getElementById('m-prep-toggle').checked;
+      const prepDur = parseInt(document.getElementById('m-prep-dur').value, 10) || 180;
+
+      // Build F&B items & deduct stock
+      const fnbItems = [];
+      let fnbAmt = 0;
+      Object.entries(tempStartFnb).forEach(([pid, qty]) => {
+        if (qty > 0) {
+          const p = state.products.find(x => x.id === pid);
+          if (p) {
+            fnbItems.push({ name: p.name, qty, price: p.price, paid: payMode === 'prepaid' });
+            fnbAmt += p.price * qty;
+            if (p.stocks[u.branchId] >= qty) p.stocks[u.branchId] -= qty;
+          }
+        }
+      });
+
+      let rentalAmt = cat.hourlyRate;
+      let pkgName = 'Open Billing';
+      let totalSec = 0;
+      if (billType === 'package') {
+        const pkg = state.packages.find(p => p.id === document.getElementById('m-pkg-id').value);
+        rentalAmt = pkg.price;
+        pkgName = pkg.name;
+        totalSec = pkg.durationMin * 60;
+      }
+
+      u.session = {
+        customer, billingType: billType, packageName: pkgName,
+        paymentMode: payMode, paymentStatus: payMode === 'prepaid' ? 'paid' : 'unpaid', paymentMethod: payMethod,
+        totalSec, remainingSec: totalSec, elapsedSec: 0, pausedMin: 0,
+        rentalAmount: rentalAmt, fnbAmount: fnbAmt, fnbPaidAmount: payMode === 'prepaid' ? fnbAmt : 0,
+        fnbItems
+      };
+
+      if (usePrep) {
+        u.status = 'preparing';
+        u.prepSec = prepDur;
+        u.prepChecklist = { tv: false, console: false, stick: false };
+        u.tvLocked = true;
+      } else {
+        u.status = 'occupied';
+        u.tvLocked = false;
+      }
+
+      // If Prepaid, record transaction immediately to shift & history
+      if (payMode === 'prepaid') {
+        const inv = 'INV-261209-' + String(state.transactions.length + 1).padStart(3, '0');
+        state.transactions.unshift({
+          id: inv, branchId: u.branchId, source: 'billing', unitCode: u.code, customer,
+          billingType: billType, paymentMode: 'prepaid', rentalAmount: rentalAmt, fnbAmount: fnbAmt,
+          total: rentalAmt + fnbAmt, paymentMethod: payMethod, status: 'completed',
+          isOfflineSynced: state.isOffline, time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
+        });
+        if (state.isOffline) { state.offlineQueue.push(inv); updateConnectionUI(); }
+      }
+
+      closeModal();
+      renderMainView();
+      showToast(
+        usePrep
+          ? `${u.code} masuk Fase Persiapan (${Math.round(prepDur / 60)}m). ${payMode === 'prepaid' ? 'Tagihan LUNAS (Prepaid).' : ''}`
+          : `Sesi ${u.code} dimulai!`,
+        'success'
+      );
+    }
+
+    function openQuickFnbModal(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      openModal(
+        `Tambah F&B ke ${u.code}`,
+        `<div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Pilih Produk</label>
+            <select id="m-fnb-prod" class="app-input">
+              ${state.products.map(p => `<option value="${p.id}">${p.name} — ${formatRp(p.price)} (Stok: ${p.stocks[u.branchId] ?? 0})</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Jumlah</label><input id="m-fnb-qty" type="number" min="1" value="1" class="app-input" /></div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Opsi Pembayaran F&B</label>
+            <select id="m-fnb-payopt" onchange="document.getElementById('m-fnb-meth-wrap').classList.toggle('hidden', this.value==='later')" class="app-input">
+              <option value="later">Masukkan ke Tagihan Akhir Sesi</option>
+              <option value="now">Bayar Langsung Sekarang</option>
+            </select>
+          </div>
+          <div id="m-fnb-meth-wrap" class="hidden">
+            <label class="block text-xs font-semibold mb-1">Metode Pembayaran</label>
+            <select id="m-fnb-meth" class="app-input"><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer</option></select>
+          </div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="confirmQuickFnb('${unitId}')" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Simpan Pesanan</button>`
+      );
+    }
+
+    function confirmQuickFnb(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const prod = state.products.find(p => p.id === document.getElementById('m-fnb-prod').value);
+      const qty = Math.max(1, parseInt(document.getElementById('m-fnb-qty').value, 10) || 1);
+      const payNow = document.getElementById('m-fnb-payopt').value === 'now';
+      const amt = prod.price * qty;
+
+      u.session.fnbItems.push({ name: prod.name, qty, price: prod.price, paid: payNow });
+      u.session.fnbAmount += amt;
+      if (payNow) {
+        const meth = document.getElementById('m-fnb-meth').value;
+        u.session.fnbPaidAmount = (u.session.fnbPaidAmount || 0) + amt;
+        state.transactions.unshift({
+          id: 'INV-FNB-' + String(state.transactions.length + 1).padStart(3, '0'),
+          branchId: u.branchId, source: 'pos', unitCode: u.code, customer: u.session.customer,
+          billingType: 'fnb_only', paymentMode: 'prepaid', rentalAmount: 0, fnbAmount: amt, total: amt,
+          paymentMethod: meth, status: 'completed', isOfflineSynced: state.isOffline,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
+        });
+      }
+      if (prod.stocks[u.branchId] >= qty) prod.stocks[u.branchId] -= qty;
+      closeModal();
+      renderMainView();
+      showToast(`${qty}x ${prod.name} ditambahkan ke ${u.code} (${payNow ? 'Lunas langsung' : 'Masuk tagihan akhir'}).`, 'success');
+    }
+
+    function openCheckoutModal(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const unpaidRental = u.session.paymentStatus === 'paid' ? 0 : u.session.rentalAmount;
+      const unpaidFnb = Math.max(0, u.session.fnbAmount - (u.session.fnbPaidAmount || 0));
+      const dueTotal = unpaidRental + unpaidFnb;
+
+      openModal(
+        `Selesai Sesi — ${u.code}`,
+        `<div class="space-y-3">
+          <div class="bg-elevated rounded-xl p-3 space-y-1.5 text-xs">
+            <div class="flex justify-between"><span class="text-secondary">Pelanggan</span><span class="font-semibold">${u.session.customer}</span></div>
+            <div class="flex justify-between"><span class="text-secondary">Sisa Tagihan Sewa</span><span class="font-mono-tabular font-semibold">${formatRp(unpaidRental)}</span></div>
+            <div class="flex justify-between"><span class="text-secondary">Sisa Tagihan F&B</span><span class="font-mono-tabular font-semibold">${formatRp(unpaidFnb)}</span></div>
+            <div class="border-t border-subtle pt-1.5 flex justify-between text-sm font-extrabold"><span>Harus Dibayar</span><span class="font-mono-tabular text-accent">${formatRp(dueTotal)}</span></div>
+          </div>
+          ${dueTotal > 0 ? `
+            <div>
+              <label class="block text-xs font-semibold mb-1">Metode Pembayaran</label>
+              <select id="m-pay-method" class="app-input"><option value="cash">Tunai (Cash)</option><option value="qris">QRIS</option><option value="transfer">Transfer Bank</option></select>
+            </div>
+          ` : `<div class="p-3 rounded-xl bg-emerald-500/15 text-emerald-600 text-xs font-bold">Seluruh tagihan sudah LUNAS di muka (Prepaid). Klik Selesaikan untuk mengunci TV.</div>`}
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="confirmCheckout('${unitId}', ${dueTotal})" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">${dueTotal > 0 ? 'Konfirmasi Bayar & Kunci TV' : 'Selesaikan & Kunci TV'}</button>`
+      );
+    }
+
+    function confirmCheckout(unitId, dueTotal) {
+      const u = state.units.find(x => x.id === unitId);
+      if (dueTotal > 0) {
+        const method = document.getElementById('m-pay-method').value;
+        const invCode = 'INV-261209-' + String(state.transactions.length + 1).padStart(3, '0');
+        state.transactions.unshift({
+          id: invCode, branchId: u.branchId, source: 'billing', unitCode: u.code, customer: u.session.customer,
+          billingType: u.session.billingType, paymentMode: u.session.paymentMode,
+          rentalAmount: u.session.paymentStatus === 'paid' ? 0 : u.session.rentalAmount,
+          fnbAmount: Math.max(0, u.session.fnbAmount - (u.session.fnbPaidAmount || 0)),
+          total: dueTotal, paymentMethod: method, status: 'completed', isOfflineSynced: state.isOffline,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
+        });
+        if (state.isOffline) { state.offlineQueue.push(invCode); updateConnectionUI(); }
+      }
+      u.session = null;
+      u.status = 'available';
+      u.tvLocked = true;
+      closeModal();
+      renderMainView();
+      showToast(`Sesi ${u.code} selesai & layar TV dikunci otomatis.`, 'success');
+    }
+
+    function toggleMassPause() {
+      state.massPaused = !state.massPaused;
+      let affected = 0;
+      state.units.forEach(u => {
+        if (state.massPaused && u.status === 'occupied') { u.status = 'paused'; u.tvLocked = true; u.session.pausedMin += 1; affected++; }
+        else if (!state.massPaused && u.status === 'paused') { u.status = 'occupied'; u.tvLocked = false; affected++; }
+      });
+      renderMainView();
+      showToast(state.massPaused ? `Jeda Massal aktif! ${affected} sesi dijeda.` : `Listrik pulih! ${affected} sesi dilanjutkan.`, state.massPaused ? 'warning' : 'success');
+    }
+
+    function toggleTvLock(unitId) {
+      if (!canControlTv()) return showToast('Otomatisasi Kontrol TV & PC (WebSocket) hanya tersedia di Paket Pro & Business.', 'warning');
+      const u = state.units.find(x => x.id === unitId);
+      u.tvLocked = !u.tvLocked;
+      renderMainView();
+      showToast(`Perintah WebSocket: Layar ${u.code} ${u.tvLocked ? 'DIKUNCI' : 'DIBUKA'}.`, 'info');
+    }
+
+    function openOfflinePinModal(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const pin = String(Math.floor(100000 + Math.random() * 900000));
+      openModal(`Offline Time-Token PIN — ${u.code}`, `<div class="text-center space-y-3"><p class="text-xs text-secondary">PIN 6-Digit terenkripsi berbasis <code>offline_secret_key</code>:</p><div class="font-mono-tabular text-3xl font-extrabold tracking-[0.25em] py-4 rounded-xl bg-elevated text-accent">${pin}</div></div>`);
+    }
+
+    function openExtendModal(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const cat = getCategory(u.categoryId);
+      openModal(
+        `Perpanjang Sesi — ${u.code}`,
+        `<div class="space-y-3"><div><label class="block text-xs font-semibold mb-1">Tambah Durasi</label><select id="m-ext-hours" class="app-input"><option value="1">1 Jam (+${formatRp(cat.hourlyRate)})</option><option value="2">2 Jam (+${formatRp(cat.hourlyRate * 2)})</option></select></div></div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button><button onclick="confirmExtend('${unitId}')" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Tambah Waktu</button>`
+      );
+    }
+
+    function confirmExtend(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const cat = getCategory(u.categoryId);
+      const hrs = parseInt(document.getElementById('m-ext-hours').value, 10);
+      u.session.remainingSec += hrs * 3600;
+      u.session.totalSec += hrs * 3600;
+      u.session.rentalAmount += hrs * cat.hourlyRate;
+      u.session.paymentStatus = 'unpaid';
+      closeModal(); renderMainView();
+      showToast(`Sesi ${u.code} diperpanjang +${hrs} jam.`, 'success');
+    }
+
+    function openMoveUnitModal(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      const avail = state.units.filter(x => x.status === 'available' && x.branchId === u.branchId);
+      if (!avail.length) return showToast('Tidak ada unit tersedia di cabang ini.', 'warning');
+      openModal(
+        `Pindah Unit — ${u.code}`,
+        `<div class="space-y-3"><div><label class="block text-xs font-semibold mb-1">Unit Tujuan</label><select id="m-move-target" class="app-input">${avail.map(t => `<option value="${t.id}">${t.code} — ${t.name}</option>`).join('')}</select></div></div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button><button onclick="confirmMoveUnit('${unitId}')" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Pindahkan</button>`
+      );
+    }
+
+    function confirmMoveUnit(unitId) {
+      const fromU = state.units.find(x => x.id === unitId);
+      const toU = state.units.find(x => x.id === document.getElementById('m-move-target').value);
+      toU.session = { ...fromU.session }; toU.status = fromU.status; toU.tvLocked = false;
+      fromU.session = null; fromU.status = 'available'; fromU.tvLocked = true;
+      closeModal(); renderMainView();
+      showToast(`Sesi dipindahkan ke ${toU.code}.`, 'success');
+    }
+
+    function togglePauseUnit(unitId) {
+      const u = state.units.find(x => x.id === unitId);
+      u.status = u.status === 'occupied' ? 'paused' : 'occupied';
+      u.tvLocked = u.status === 'paused';
+      renderMainView();
+    }
+
+    /* =========================================================
+       MENU 2: KASIR F&B (POS CEPAT + METODE PEMBAYARAN)
+    ========================================================= */
+    function renderPosFnb() {
+      const branchId = state.activeBranchId === 'all' ? 'br-sda' : state.activeBranchId;
+      const activeUnits = state.units.filter(u => u.branchId === branchId && (u.status === 'occupied' || u.status === 'preparing'));
+      const cartTotal = state.posCart.reduce((s, i) => s + i.price * i.qty, 0);
+      const targetVal = document.getElementById('pos-target')?.value || 'walkin';
+      const isWalkin = targetVal === 'walkin';
+      const showPayMethods = isWalkin || state.posUnitPayMode === 'pay_now';
+      const change = Math.max(0, (state.posCashReceived || 0) - cartTotal);
+
+      return `
+        <div class="space-y-5">
+          <div>
+            <h1 class="text-xl font-extrabold tracking-tight">Kasir F&B (POS Cepat)</h1>
+            <p class="text-xs text-secondary mt-0.5">Mendukung Tunai (dengan kembalian), QRIS, Transfer Bank, atau kirim ke tagihan unit aktif.</p>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              ${state.products.map(p => `
+                <div onclick="addToPosCart('${p.id}')" class="bg-surface border border-subtle rounded-2xl p-4 cursor-pointer hover:border-blue-500 transition flex flex-col justify-between gap-2">
+                  <div>
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-elevated text-secondary">${p.category}</span>
+                    <div class="font-bold text-sm mt-2">${p.name}</div>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-subtle">
+                    <span class="font-mono-tabular font-extrabold text-xs text-accent">${formatRp(p.price)}</span>
+                    <span class="text-[11px] font-mono-tabular text-secondary">Stok: ${p.stocks[branchId] ?? 0}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Cart & Payment Panel -->
+            <div class="bg-surface border border-subtle rounded-2xl p-4 flex flex-col justify-between gap-4 h-fit">
+              <div>
+                <h3 class="font-bold text-sm pb-2.5 border-b border-subtle">Keranjang & Pembayaran</h3>
+                <div class="divide-y divide-subtle mt-2 max-h-48 overflow-y-auto">
+                  ${state.posCart.length ? state.posCart.map((item, idx) => `
+                    <div class="py-2 flex items-center justify-between text-xs">
+                      <div><div class="font-semibold">${item.name}</div><div class="font-mono-tabular text-secondary">${item.qty} x ${formatRp(item.price)}</div></div>
+                      <button onclick="removePosCart(${idx})" class="text-rose-500 text-xs font-bold">Hapus</button>
+                    </div>
+                  `).join('') : `<div class="py-6 text-center text-xs text-secondary">Klik produk untuk menambahkan</div>`}
+                </div>
+              </div>
+
+              <div class="space-y-3 border-t border-subtle pt-3">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Tujuan Pesanan</label>
+                  <select id="pos-target" onchange="renderMainView()" class="app-input !text-xs">
+                    <option value="walkin" ${isWalkin ? 'selected' : ''}>Walk-in / Pembeli Langsung</option>
+                    ${activeUnits.map(u => `<option value="${u.id}" ${targetVal === u.id ? 'selected' : ''}>Unit ${u.code} (${u.session.customer})</option>`).join('')}
+                  </select>
+                </div>
+
+                ${!isWalkin ? `
+                  <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <button onclick="state.posUnitPayMode='unit_bill'; renderMainView();" class="py-1.5 px-2 rounded-lg font-bold border ${state.posUnitPayMode === 'unit_bill' ? 'bg-accent text-white border-transparent' : 'bg-elevated border-subtle'}">Masuk Tagihan Unit</button>
+                    <button onclick="state.posUnitPayMode='pay_now'; renderMainView();" class="py-1.5 px-2 rounded-lg font-bold border ${state.posUnitPayMode === 'pay_now' ? 'bg-accent text-white border-transparent' : 'bg-elevated border-subtle'}">Bayar Langsung</button>
+                  </div>
+                ` : ''}
+
+                ${showPayMethods ? `
+                  <div class="space-y-2">
+                    <label class="block text-xs font-semibold">Metode Pembayaran</label>
+                    <div class="grid grid-cols-3 gap-1.5 text-xs">
+                      ${['cash', 'qris', 'transfer'].map(m => `
+                        <button onclick="state.posPayMethod='${m}'; renderMainView();" class="py-2 rounded-xl font-bold uppercase border ${state.posPayMethod === m ? 'bg-accent text-white border-transparent' : 'bg-elevated border-subtle text-secondary'}">${m === 'cash' ? 'Tunai' : m}</button>
+                      `).join('')}
+                    </div>
+                    ${state.posPayMethod === 'cash' ? `
+                      <div class="grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                          <label class="block text-[10px] font-semibold text-secondary mb-0.5">Uang Diterima</label>
+                          <input type="number" value="${state.posCashReceived || cartTotal}" oninput="state.posCashReceived=parseInt(this.value,10)||0; document.getElementById('pos-change-val').textContent=formatRp(Math.max(0, state.posCashReceived - ${cartTotal}));" class="app-input !py-1.5 font-mono-tabular !text-xs" />
+                        </div>
+                        <div class="bg-elevated rounded-xl p-2 flex flex-col justify-center">
+                          <span class="text-[10px] text-secondary">Kembalian</span>
+                          <span id="pos-change-val" class="font-mono-tabular font-extrabold text-xs text-emerald-500">${formatRp(change)}</span>
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+
+                <div class="flex justify-between font-extrabold text-sm pt-1">
+                  <span>Total</span>
+                  <span class="font-mono-tabular text-accent">${formatRp(cartTotal)}</span>
+                </div>
+                <button onclick="submitPosOrder('${branchId}', '${targetVal}')" class="w-full py-2.5 rounded-xl bg-accent text-white font-bold text-xs hover:opacity-90">
+                  ${showPayMethods ? 'Bayar & Cetak Struk' : 'Kirim ke Tagihan Unit'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function addToPosCart(prodId) {
+      const p = state.products.find(x => x.id === prodId);
+      const ex = state.posCart.find(c => c.id === prodId);
+      if (ex) ex.qty++; else state.posCart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+      state.posCashReceived = state.posCart.reduce((s, i) => s + i.price * i.qty, 0);
+      renderMainView();
+    }
+
+    function removePosCart(idx) { state.posCart.splice(idx, 1); renderMainView(); }
+
+    function submitPosOrder(branchId, target) {
+      if (!state.posCart.length) return showToast('Keranjang masih kosong.', 'warning');
+      const total = state.posCart.reduce((s, i) => s + i.price * i.qty, 0);
+      state.posCart.forEach(item => {
+        const p = state.products.find(x => x.id === item.id);
+        if (p && p.stocks[branchId] >= item.qty) p.stocks[branchId] -= item.qty;
+      });
+
+      const isDirectPay = target === 'walkin' || state.posUnitPayMode === 'pay_now';
+      if (isDirectPay) {
+        const u = target !== 'walkin' ? state.units.find(x => x.id === target) : null;
+        if (u) {
+          state.posCart.forEach(item => u.session.fnbItems.push({ ...item, paid: true }));
+          u.session.fnbAmount += total;
+          u.session.fnbPaidAmount = (u.session.fnbPaidAmount || 0) + total;
+        }
+        const inv = 'INV-FNB-' + String(state.transactions.length + 1).padStart(3, '0');
+        state.transactions.unshift({
+          id: inv, branchId, source: 'pos', unitCode: u ? u.code : 'WALK-IN', customer: u ? u.session.customer : 'Pembeli Langsung',
+          billingType: 'fnb_only', paymentMode: 'prepaid', rentalAmount: 0, fnbAmount: total, total,
+          paymentMethod: state.posPayMethod, status: 'completed', isOfflineSynced: state.isOffline,
+          time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'
+        });
+        showToast(`POS Lunas (${state.posPayMethod.toUpperCase()}) sebesar ${formatRp(total)}!`, 'success');
+      } else {
+        const u = state.units.find(x => x.id === target);
+        state.posCart.forEach(item => u.session.fnbItems.push({ ...item, paid: false }));
+        u.session.fnbAmount += total;
+        showToast(`Pesanan ${formatRp(total)} masuk ke tagihan akhir ${u.code}.`, 'info');
+      }
+      state.posCart = [];
+      renderMainView();
+    }
+
+    /* =========================================================
+       MENU 3: HISTORY TRANSAKSI BILLING
+    ========================================================= */
+    function renderHistory() {
+      let list = filterByActiveBranch(state.transactions);
+      if (state.historyFilter.method !== 'all') list = list.filter(t => t.paymentMethod === state.historyFilter.method);
+      if (state.historyFilter.type !== 'all') list = list.filter(t => t.billingType === state.historyFilter.type);
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">History Transaksi Billing & POS</h1>
+              <p class="text-xs text-secondary mt-0.5">Riwayat transaksi lengkap beserta mode Prepaid/Postpaid dan penanda Offline Sync.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="state.historyFilter.method=this.value; renderMainView();" class="app-input !w-auto !text-xs">
+                <option value="all">Semua Metode</option>
+                <option value="cash" ${state.historyFilter.method === 'cash' ? 'selected' : ''}>Tunai</option>
+                <option value="qris" ${state.historyFilter.method === 'qris' ? 'selected' : ''}>QRIS</option>
+                <option value="transfer" ${state.historyFilter.method === 'transfer' ? 'selected' : ''}>Transfer</option>
+              </select>
+              <select onchange="state.historyFilter.type=this.value; renderMainView();" class="app-input !w-auto !text-xs">
+                <option value="all">Semua Tipe</option>
+                <option value="package" ${state.historyFilter.type === 'package' ? 'selected' : ''}>Paket</option>
+                <option value="open_billing" ${state.historyFilter.type === 'open_billing' ? 'selected' : ''}>Open Billing</option>
+                <option value="fnb_only" ${state.historyFilter.type === 'fnb_only' ? 'selected' : ''}>F&B POS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bg-surface border border-subtle rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-elevated text-secondary uppercase text-[11px]">
+                <tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Unit / Pelanggan</th><th class="px-4 py-3">Mode</th><th class="px-4 py-3">Metode</th><th class="px-4 py-3 text-right">Total</th></tr>
+              </thead>
+              <tbody class="divide-y divide-subtle">
+                ${list.map(t => `
+                  <tr class="hover:bg-elevated/40">
+                    <td class="px-4 py-3 font-mono-tabular font-bold">${t.id} ${t.isOfflineSynced ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 text-[10px]">Offline</span>' : ''}</td>
+                    <td class="px-4 py-3"><span class="font-mono-tabular font-bold">${t.unitCode}</span> • ${t.customer}</td>
+                    <td class="px-4 py-3 uppercase text-[10px] font-bold text-secondary">${t.paymentMode || 'postpaid'}</td>
+                    <td class="px-4 py-3 uppercase font-semibold">${t.paymentMethod}</td>
+                    <td class="px-4 py-3 text-right font-mono-tabular font-bold">${formatRp(t.total)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================
+       MENU 4: KONTROL SHIFT (TERPISAH DARI KAS KELUAR)
+    ========================================================= */
+    function renderShift() {
+      const txs = filterByActiveBranch(state.transactions);
+      const cashBilling = txs.filter(t => t.paymentMethod === 'cash' && t.source === 'billing').reduce((s, t) => s + t.total, 0);
+      const cashPos = txs.filter(t => t.paymentMethod === 'cash' && t.source === 'pos').reduce((s, t) => s + t.total, 0);
+      const cashPlaybox = filterByActiveBranch(state.playboxHistory).filter(p => p.paymentMethod === 'cash' && p.status === 'returned').reduce((s, p) => s + p.grandTotal, 0);
+      const nonCash = txs.filter(t => t.paymentMethod !== 'cash').reduce((s, t) => s + t.total, 0);
+      const drawerExpenses = filterByActiveBranch(state.expenses).filter(e => e.source === 'cash_drawer').reduce((s, e) => s + e.amount, 0);
+      const expectedCash = state.shift.openingCash + cashBilling + cashPos + cashPlaybox - drawerExpenses;
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">Kontrol Shift Kasir</h1>
+              <p class="text-xs text-secondary mt-0.5">Shift Aktif: <strong class="font-mono-tabular">${state.shift.id}</strong> • Kasir: ${state.shift.cashier} (Buka ${state.shift.openedAt})</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="navigateTo('expenses')" class="px-3.5 py-2 rounded-xl bg-surface border border-subtle text-xs font-bold hover:border-blue-500">Lihat Menu Kas Keluar →</button>
+              <button onclick="openCloseShiftModal(${expectedCash})" class="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-bold hover:opacity-90">Tutup Shift</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Modal Awal Laci</div><div class="text-xl font-extrabold font-mono-tabular mt-1">${formatRp(state.shift.openingCash)}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Kas Masuk Tunai</div><div class="text-xl font-extrabold font-mono-tabular mt-1 status-available">+${formatRp(cashBilling + cashPos + cashPlaybox)}</div><div class="text-[10px] text-secondary mt-1">Billing ${formatRp(cashBilling)} • POS ${formatRp(cashPos)} • Playbox ${formatRp(cashPlaybox)}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Kas Keluar (Laci)</div><div class="text-xl font-extrabold font-mono-tabular mt-1 status-overdue">-${formatRp(drawerExpenses)}</div><div class="text-[10px] text-secondary mt-1">Tersinkron dari menu Kas Keluar</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4 border-blue-500/40"><div class="text-xs text-secondary">Expected Cash Laci</div><div class="text-xl font-extrabold font-mono-tabular mt-1 text-accent">${formatRp(expectedCash)}</div><div class="text-[10px] text-secondary mt-1">Non-Tunai (QRIS/TF): ${formatRp(nonCash)}</div></div>
+          </div>
+
+          <div class="bg-surface border border-subtle rounded-2xl overflow-x-auto">
+            <div class="px-4 py-3 border-b border-subtle font-bold text-sm">Riwayat Tutup Shift</div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-elevated text-secondary uppercase text-[11px]">
+                <tr><th class="px-4 py-2.5">Kode Shift</th><th class="px-4 py-2.5">Tanggal</th><th class="px-4 py-2.5">Kasir</th><th class="px-4 py-2.5 text-right">Expected</th><th class="px-4 py-2.5 text-right">Actual</th><th class="px-4 py-2.5 text-right">Selisih</th></tr>
+              </thead>
+              <tbody class="divide-y divide-subtle font-mono-tabular">
+                ${state.shift.closedHistory.map(h => `
+                  <tr>
+                    <td class="px-4 py-2.5 font-bold">${h.id}</td>
+                    <td class="px-4 py-2.5 font-sans">${h.date}</td>
+                    <td class="px-4 py-2.5 font-sans">${h.cashier}</td>
+                    <td class="px-4 py-2.5 text-right">${formatRp(h.expected)}</td>
+                    <td class="px-4 py-2.5 text-right">${formatRp(h.actual)}</td>
+                    <td class="px-4 py-2.5 text-right font-bold ${h.discrepancy === 0 ? 'status-available' : 'status-overdue'}">${formatRp(h.discrepancy)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openCloseShiftModal(expectedCash) {
+      openModal(
+        'Tutup Shift & Hitung Selisih Kas',
+        `<div class="space-y-3">
+          <div class="bg-elevated rounded-xl p-3 flex justify-between text-xs"><span class="text-secondary">Expected Cash (Sistem)</span><span class="font-mono-tabular font-bold">${formatRp(expectedCash)}</span></div>
+          <div><label class="block text-xs font-semibold mb-1">Uang Fisik di Laci (Actual Cash)</label><input id="m-actual-cash" type="number" class="app-input font-mono-tabular" value="${expectedCash}" oninput="const d=(parseInt(this.value,10)||0)-${expectedCash}; const b=document.getElementById('m-disc-box'); b.className='p-3 rounded-xl text-xs font-bold flex justify-between '+(d===0?'bg-emerald-500/10 text-emerald-600':'bg-rose-500/10 text-rose-500'); b.innerHTML='<span>Selisih Kas</span><span class=font-mono-tabular>'+formatRp(d)+'</span>';" /></div>
+          <div id="m-disc-box" class="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 text-xs font-bold flex justify-between"><span>Selisih Kas</span><span class="font-mono-tabular">Rp 0</span></div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="confirmCloseShift(${expectedCash})" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Simpan & Tutup Shift</button>`
+      );
+    }
+
+    function confirmCloseShift(expected) {
+      const actual = parseInt(document.getElementById('m-actual-cash').value, 10) || 0;
+      state.shift.closedHistory.unshift({ id: state.shift.id, date: '09 Des 2026', cashier: getCurrentUser().name, expected, actual, discrepancy: actual - expected });
+      closeModal(); renderMainView();
+      showToast(`Shift ditutup! Selisih kas: ${formatRp(actual - expected)}.`, 'success');
+    }
+
+    /* =========================================================
+       MENU 5: KAS KELUAR (PENGELUARAN OPERASIONAL TERPISAH)
+    ========================================================= */
+    function renderExpenses() {
+      let list = filterByActiveBranch(state.expenses);
+      const totalAll = list.reduce((s, e) => s + e.amount, 0);
+      const totalDrawer = list.filter(e => e.source === 'cash_drawer').reduce((s, e) => s + e.amount, 0);
+      const totalBank = list.filter(e => e.source === 'bank').reduce((s, e) => s + e.amount, 0);
+      if (state.expenseFilter !== 'all') list = list.filter(e => e.category === state.expenseFilter);
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">Kas Keluar (Pengeluaran Operasional)</h1>
+              <p class="text-xs text-secondary mt-0.5">Pengeluaran dari Kas Laci otomatis mengurangi Expected Cash di menu Kontrol Shift.</p>
+            </div>
+            <button onclick="openAddExpenseModal()" class="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-bold hover:opacity-90">+ Catat Kas Keluar</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Total Kas Keluar</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-overdue">${formatRp(totalAll)}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Dari Kas Laci Shift</div><div class="text-2xl font-extrabold font-mono-tabular mt-1">${formatRp(totalDrawer)}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Dari Kas Bank / Transfer</div><div class="text-2xl font-extrabold font-mono-tabular mt-1">${formatRp(totalBank)}</div></div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${[
+              { id: 'all', label: 'Semua Kategori' },
+              { id: 'electricity', label: 'Listrik' },
+              { id: 'fnb_restock', label: 'Restock F&B' },
+              { id: 'maintenance', label: 'Maintenance' },
+              { id: 'other', label: 'Lainnya' }
+            ].map(f => `<button onclick="state.expenseFilter='${f.id}'; renderMainView();" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${state.expenseFilter === f.id ? 'bg-accent text-white border-transparent' : 'bg-surface border-subtle text-secondary'}">${f.label}</button>`).join('')}
+          </div>
+
+          <div class="bg-surface border border-subtle rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-elevated text-secondary uppercase text-[11px]">
+                <tr><th class="px-4 py-3">Kode & Waktu</th><th class="px-4 py-3">Kategori</th><th class="px-4 py-3">Keterangan</th><th class="px-4 py-3">Sumber Dana</th><th class="px-4 py-3 text-right">Nominal</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-subtle">
+                ${list.map(e => `
+                  <tr>
+                    <td class="px-4 py-3 font-mono-tabular font-bold">${e.id}<div class="text-[10px] font-normal text-secondary">${e.time}</div></td>
+                    <td class="px-4 py-3 uppercase text-[10px] font-bold">${e.category}</td>
+                    <td class="px-4 py-3 font-semibold">${e.desc}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${e.source === 'cash_drawer' ? 'bg-amber-500/15 text-amber-600' : 'bg-blue-500/15 text-blue-500'}">${e.source === 'cash_drawer' ? 'Kas Laci Shift' : 'Kas Bank'}</span></td>
+                    <td class="px-4 py-3 text-right font-mono-tabular font-bold status-overdue">-${formatRp(e.amount)}</td>
+                    <td class="px-4 py-3 text-right"><button onclick="deleteExpense('${e.id}')" class="text-rose-500 font-bold hover:underline">Hapus</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddExpenseModal() {
+      openModal(
+        'Catat Kas Keluar Baru',
+        `<div class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-semibold mb-1">Kategori</label><select id="m-exp-cat" class="app-input"><option value="fnb_restock">Restock F&B</option><option value="electricity">Listrik</option><option value="maintenance">Maintenance</option><option value="other">Lainnya</option></select></div>
+            <div><label class="block text-xs font-semibold mb-1">Sumber Dana</label><select id="m-exp-src" class="app-input"><option value="cash_drawer">Kas Laci Shift</option><option value="bank">Kas Bank</option></select></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Keterangan</label><input id="m-exp-desc" class="app-input" placeholder="Contoh: Beli Stik Cadangan / Token Listrik" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Nominal (Rp)</label><input id="m-exp-amt" type="number" class="app-input font-mono-tabular" value="25000" /></div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="saveExpense()" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Simpan Kas Keluar</button>`
+      );
+    }
+
+    function saveExpense() {
+      const branchId = state.activeBranchId === 'all' ? 'br-sda' : state.activeBranchId;
+      state.expenses.unshift({
+        id: 'EXP-00' + (state.expenses.length + 1), branchId,
+        category: document.getElementById('m-exp-cat').value,
+        source: document.getElementById('m-exp-src').value,
+        desc: document.getElementById('m-exp-desc').value.trim() || 'Pengeluaran Operasional',
+        amount: parseInt(document.getElementById('m-exp-amt').value, 10) || 0,
+        time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+        date: '09 Des 2026'
+      });
+      closeModal(); renderMainView();
+      showToast('Kas keluar dicatat & tersinkron ke Kontrol Shift.', 'success');
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      renderMainView();
+      showToast('Data kas keluar dihapus.', 'info');
+    }
+
+    /* =========================================================
+       MENU 6: TRANSAKSI SEWA PLAYBOX (LIVE CARD GRID LIKE BILLING PS)
+    ========================================================= */
+    function renderPlaybox() {
+      let units = filterByActiveBranch(state.playboxUnits);
+      const total = units.length;
+      const avail = units.filter(u => u.status === 'available').length;
+      const rented = units.filter(u => u.status === 'rented').length;
+      const booked = units.filter(u => u.status === 'booked').length;
+      const overdue = units.filter(u => u.status === 'overdue').length;
+
+      if (state.playboxFilter !== 'all') units = units.filter(u => u.status === state.playboxFilter);
+      if (state.playboxSearch) {
+        const q = state.playboxSearch.toLowerCase();
+        units = units.filter(u => u.code.toLowerCase().includes(q) || u.name.toLowerCase().includes(q) || (u.booking && u.booking.customer.toLowerCase().includes(q)));
+      }
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">Transaksi Sewa Playbox (Live Board)</h1>
+              <p class="text-xs text-secondary mt-0.5">Pantau unit Playbox real-time dengan timer jatuh tempo, checklist kelengkapan, & kalkulasi denda.</p>
+            </div>
+            <button onclick="openNewPlayboxModal()" class="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-bold hover:opacity-90">+ Reservasi / Sewa Baru</button>
+          </div>
+
+          <!-- KPI Bar -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary">Total Playbox</div><div class="text-2xl font-extrabold font-mono-tabular mt-1">${total}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary">Tersedia</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-available">${avail}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary">Sedang Disewa</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-occupied">${rented}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5"><div class="text-[11px] text-secondary">Reserved</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-warning">${booked}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-3.5 col-span-2 sm:col-span-1"><div class="text-[11px] text-secondary">Overdue</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-overdue">${overdue}</div></div>
+          </div>
+
+          <!-- Filter & Search -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              ${['all', 'available', 'rented', 'booked', 'overdue'].map(st => `
+                <button onclick="state.playboxFilter='${st}'; renderMainView();" class="px-3 py-1.5 rounded-xl text-xs font-semibold uppercase border ${state.playboxFilter === st ? 'bg-accent text-white border-transparent' : 'bg-surface border-subtle text-secondary'}">${st === 'all' ? 'Semua' : st}</button>
+              `).join('')}
+            </div>
+            <input type="text" placeholder="Cari unit / penyewa..." value="${state.playboxSearch}" oninput="state.playboxSearch=this.value; renderMainView();" class="app-input sm:!w-60 !py-1.5 !text-xs" />
+          </div>
+
+          <!-- Live Playbox Card Grid (Identical Style to Billing PS) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+            ${units.map(u => renderPlayboxCard(u)).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayboxCard(u) {
+      const b = u.booking;
+      const isAvail = u.status === 'available';
+      const isBooked = u.status === 'booked';
+      const isRented = u.status === 'rented';
+      const isOverdue = u.status === 'overdue';
+
+      let badge = '';
+      if (isAvail) badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500">TERSEDIA</span>`;
+      else if (isBooked) badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500">RESERVED</span>`;
+      else if (isRented) badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/15 text-blue-500">DISEWA</span>`;
+      else badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500">OVERDUE</span>`;
+
+      let timerDisplay = 'SIAP SEWA';
+      let timerSub = `${formatRp(u.dailyRate)} / 24 Jam`;
+      let prog = 0;
+      if (b) {
+        if (isOverdue) {
+          timerDisplay = '+' + formatTimer(Math.abs(b.remainingSec));
+          timerSub = `TERLAMBAT • Denda ${formatRp(u.lateFeePerHour)}/jam`;
+          prog = 100;
+        } else if (isRented) {
+          timerDisplay = formatTimer(b.remainingSec);
+          timerSub = `Jatuh tempo: ${b.due}`;
+          prog = Math.min(100, Math.max(0, ((b.totalSec - b.remainingSec) / b.totalSec) * 100));
+        } else if (isBooked) {
+          timerDisplay = 'MENUNGGU';
+          timerSub = `Jadwal ambil: ${b.start}`;
+        }
+      }
+
+      return `
+        <div class="bg-surface border border-subtle rounded-2xl p-4 flex flex-col justify-between gap-3 ${isOverdue ? 'card-overdue-pulse' : ''}">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2"><span class="font-mono-tabular font-extrabold text-sm">${u.code}</span><span class="text-xs font-semibold text-secondary">${u.name}</span></div>
+              <div class="text-[11px] text-secondary mt-0.5">${u.console}</div>
+            </div>
+            ${badge}
+          </div>
+
+          ${b ? `
+            <div class="text-xs space-y-1">
+              <div class="flex items-center justify-between"><span class="font-bold">${b.customer}</span><span class="font-mono-tabular text-[11px] text-secondary">${b.phone}</span></div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-secondary">Jaminan: <strong>${b.idType}</strong></span>
+                <span class="px-1.5 py-0.5 rounded font-bold uppercase text-[10px] ${b.paymentStatus === 'paid' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}">${b.paymentStatus === 'paid' ? 'LUNAS' : 'DP ' + formatRp(b.paidAmount)}</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="bg-elevated rounded-xl p-3 text-center">
+            <div id="pb-timer-${u.id}" class="font-mono-tabular text-2xl font-extrabold tracking-tight ${isOverdue ? 'status-overdue' : isRented ? 'text-primary' : 'text-secondary'}">${timerDisplay}</div>
+            <div class="text-[11px] text-secondary mt-0.5">${timerSub}</div>
+            ${b && (isRented || isOverdue) ? `
+              <div class="w-full h-1.5 bg-surface rounded-full mt-2.5 overflow-hidden">
+                <div class="h-full rounded-full ${isOverdue ? 'bg-rose-500' : 'bg-blue-500'}" style="width:${prog}%"></div>
+              </div>
+              <div class="text-[10px] text-secondary mt-2 truncate">Checklist: ${b.checklistOut.length} item terverifikasi</div>
+            ` : ''}
+          </div>
+
+          <div class="space-y-1.5">
+            ${isAvail ? `<button onclick="openNewPlayboxModal('${u.id}')" class="w-full py-2 rounded-xl bg-accent text-white font-bold text-xs hover:opacity-90">Sewa / Reservasi</button>` : ''}
+            ${isBooked ? `<button onclick="openPlayboxHandoverModal('${u.id}')" class="w-full py-2 rounded-xl bg-accent text-white font-bold text-xs hover:opacity-90">Serah Terima & Checklist</button>` : ''}
+            ${(isRented || isOverdue) ? `
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="extendPlaybox('${u.id}')" class="py-2 rounded-xl bg-elevated font-bold text-xs hover:opacity-85">+1 Hari</button>
+                <button onclick="openPlayboxReturnModal('${u.id}')" class="py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700">Pengembalian</button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function openNewPlayboxModal(preselectId) {
+      const avail = state.playboxUnits.filter(u => u.status === 'available');
+      openModal(
+        'Reservasi / Sewa Playbox Baru',
+        `<div class="space-y-3">
+          <div><label class="block text-xs font-semibold mb-1">Unit Playbox</label><select id="pb-u-id" class="app-input">${(avail.length ? avail : state.playboxUnits).map(u => `<option value="${u.id}" ${u.id === preselectId ? 'selected' : ''}>${u.code} — ${u.name} (${formatRp(u.dailyRate)}/hari)</option>`).join('')}</select></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-semibold mb-1">Nama Penyewa</label><input id="pb-cust" class="app-input" value="Dedi Kurniawan" /></div>
+            <div><label class="block text-xs font-semibold mb-1">No. HP / WA</label><input id="pb-phone" class="app-input" value="0812-8877-6655" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-semibold mb-1">Jaminan Identitas</label><select id="pb-idtype" class="app-input"><option>KTP</option><option>SIM</option><option>Pelajar</option></select></div>
+            <div><label class="block text-xs font-semibold mb-1">Status Awal</label><select id="pb-init-st" class="app-input"><option value="rented">Langsung Bawa (Rented)</option><option value="booked">Reservasi (Booked)</option></select></div>
+          </div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="saveNewPlayboxRent()" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Simpan Transaksi</button>`
+      );
+    }
+
+    function saveNewPlayboxRent() {
+      const u = state.playboxUnits.find(x => x.id === document.getElementById('pb-u-id').value);
+      const st = document.getElementById('pb-init-st').value;
+      u.status = st;
+      u.booking = {
+        code: 'PBK-2612-0' + (state.playboxHistory.length + 4),
+        customer: document.getElementById('pb-cust').value.trim() || 'Penyewa',
+        phone: document.getElementById('pb-phone').value,
+        idType: document.getElementById('pb-idtype').value, idNumber: '3515000011223344',
+        start: '09 Des 13:30', due: '10 Des 13:30', totalSec: 86400, remainingSec: 86400,
+        baseAmount: u.dailyRate, deliveryFee: 0, lateFee: 0, paymentStatus: 'paid', paidAmount: u.dailyRate,
+        checklistOut: ['Konsol', 'Monitor Portabel', '2 Stik Ori', 'Kabel HDMI & Power', 'Tas']
+      };
+      closeModal(); renderMainView();
+      showToast(`Playbox ${u.code} berhasil diproses (${st.toUpperCase()}).`, 'success');
+    }
+
+    function openPlayboxHandoverModal(unitId) {
+      const u = state.playboxUnits.find(x => x.id === unitId);
+      openModal(
+        `Serah Terima & Checklist — ${u.code}`,
+        `<div class="space-y-2 text-xs">
+          <p class="text-secondary">Verifikasi kelengkapan fisik sebelum unit diserahkan kepada <strong>${u.booking.customer}</strong>:</p>
+          <label class="flex items-center gap-2"><input type="checkbox" checked /> Konsol + Monitor Portabel</label>
+          <label class="flex items-center gap-2"><input type="checkbox" checked /> 2 Stik Original + Kabel Charger</label>
+          <label class="flex items-center gap-2"><input type="checkbox" checked /> Kabel HDMI, Power & Tas Hardcase</label>
+          <label class="flex items-center gap-2"><input type="checkbox" checked /> Foto Jaminan ${u.booking.idType} Tersimpan</label>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="confirmPlayboxHandover('${unitId}')" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Konfirmasi Serah Terima</button>`
+      );
+    }
+
+    function confirmPlayboxHandover(unitId) {
+      const u = state.playboxUnits.find(x => x.id === unitId);
+      u.status = 'rented';
+      u.booking.checklistOut = ['Konsol', 'Monitor Portabel', '2 Stik Ori', 'Kabel HDMI & Power', 'Tas Hardcase'];
+      closeModal(); renderMainView();
+      showToast(`Serah terima ${u.code} selesai! Timer sewa aktif.`, 'success');
+    }
+
+    function extendPlaybox(unitId) {
+      const u = state.playboxUnits.find(x => x.id === unitId);
+      u.booking.remainingSec += 86400;
+      u.booking.totalSec += 86400;
+      u.booking.baseAmount += u.dailyRate;
+      if (u.status === 'overdue' && u.booking.remainingSec > 0) u.status = 'rented';
+      renderMainView();
+      showToast(`Sewa ${u.code} diperpanjang +24 Jam.`, 'success');
+    }
+
+    function openPlayboxReturnModal(unitId) {
+      const u = state.playboxUnits.find(x => x.id === unitId);
+      const b = u.booking;
+      const lateHrs = b.remainingSec < 0 ? Math.ceil(Math.abs(b.remainingSec) / 3600) : 0;
+      const lateFee = lateHrs * u.lateFeePerHour;
+      openModal(
+        `Pengembalian & Denda — ${u.code}`,
+        `<div class="space-y-3 text-xs">
+          <div class="bg-elevated p-3 rounded-xl space-y-1 font-mono-tabular">
+            <div class="flex justify-between"><span>Sewa Dasar + Ongkir</span><span>${formatRp(b.baseAmount + b.deliveryFee)}</span></div>
+            <div class="flex justify-between text-rose-500"><span>Denda Terlambat (${lateHrs} jam)</span><span>${formatRp(lateFee)}</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-semibold mb-1">Biaya Kerusakan (Rp)</label><input id="pb-ret-dmg" type="number" class="app-input font-mono-tabular" value="0" /></div>
+            <div><label class="block font-semibold mb-1">Metode Pelunasan</label><select id="pb-ret-meth" class="app-input"><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer</option></select></div>
+          </div>
+          <label class="flex items-center gap-2"><input type="checkbox" checked /> Checklist Fisik Akhir Lengkap & Jaminan ${b.idType} Dikembalikan</label>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="confirmPlayboxReturn('${unitId}', ${lateFee})" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Selesaikan Pengembalian</button>`
+      );
+    }
+
+    function confirmPlayboxReturn(unitId, lateFee) {
+      const u = state.playboxUnits.find(x => x.id === unitId);
+      const b = u.booking;
+      const dmg = parseInt(document.getElementById('pb-ret-dmg').value, 10) || 0;
+      const meth = document.getElementById('pb-ret-meth').value;
+      const grand = b.baseAmount + b.deliveryFee + lateFee + dmg;
+
+      state.playboxHistory.unshift({
+        id: b.code, branchId: u.branchId, unitCode: u.code, customer: b.customer, phone: b.phone,
+        idType: b.idType, period: `${b.start} → 09 Des (Selesai)`, baseAmount: b.baseAmount,
+        deliveryFee: b.deliveryFee, lateFee, damageFee: dmg, grandTotal: grand,
+        paymentMethod: meth, status: 'returned',
+        checklistOut: b.checklistOut, checklistIn: [...b.checklistOut], notes: 'Pengembalian selesai.'
+      });
+      u.status = 'available';
+      u.booking = null;
+      closeModal(); renderMainView();
+      showToast(`Pengembalian ${u.code} selesai & dicatat ke History Sewa Playbox!`, 'success');
+    }
+
+    /* =========================================================
+       MENU 7: HISTORY SEWA PLAYBOX (MENU BARU)
+    ========================================================= */
+    function renderPlayboxHistory() {
+      let list = filterByActiveBranch(state.playboxHistory);
+      const returnedList = list.filter(x => x.status === 'returned');
+      const totalRev = returnedList.reduce((s, x) => s + x.grandTotal, 0);
+      const totalFine = returnedList.reduce((s, x) => s + x.lateFee + x.damageFee, 0);
+
+      if (state.pbHistFilter.status !== 'all') list = list.filter(x => x.status === state.pbHistFilter.status);
+      if (state.pbHistFilter.method !== 'all') list = list.filter(x => x.paymentMethod === state.pbHistFilter.method);
+      if (state.pbHistFilter.search) {
+        const q = state.pbHistFilter.search.toLowerCase();
+        list = list.filter(x => x.id.toLowerCase().includes(q) || x.customer.toLowerCase().includes(q) || x.unitCode.toLowerCase().includes(q));
+      }
+
+      return `
+        <div class="space-y-5">
+          <div>
+            <h1 class="text-xl font-extrabold tracking-tight">History Sewa Playbox</h1>
+            <p class="text-xs text-secondary mt-0.5">Riwayat transaksi Playbox selesai/batal, rincian denda, dan audit perbandingan checklist fisik.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Total Transaksi Selesai</div><div class="text-2xl font-extrabold font-mono-tabular mt-1">${returnedList.length}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Total Pendapatan Playbox</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-available">${formatRp(totalRev)}</div></div>
+            <div class="bg-surface border border-subtle rounded-2xl p-4"><div class="text-xs text-secondary">Total Denda Terkumpul</div><div class="text-2xl font-extrabold font-mono-tabular mt-1 status-warning">${formatRp(totalFine)}</div></div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="state.pbHistFilter.status=this.value; renderMainView();" class="app-input !w-auto !text-xs">
+              <option value="all">Semua Status</option>
+              <option value="returned" ${state.pbHistFilter.status === 'returned' ? 'selected' : ''}>Returned</option>
+              <option value="cancelled" ${state.pbHistFilter.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+            </select>
+            <select onchange="state.pbHistFilter.method=this.value; renderMainView();" class="app-input !w-auto !text-xs">
+              <option value="all">Semua Metode</option>
+              <option value="cash" ${state.pbHistFilter.method === 'cash' ? 'selected' : ''}>Tunai</option>
+              <option value="qris" ${state.pbHistFilter.method === 'qris' ? 'selected' : ''}>QRIS</option>
+              <option value="transfer" ${state.pbHistFilter.method === 'transfer' ? 'selected' : ''}>Transfer</option>
+            </select>
+            <input type="text" placeholder="Cari kode / penyewa..." value="${state.pbHistFilter.search}" oninput="state.pbHistFilter.search=this.value; renderMainView();" class="app-input sm:!w-60 !py-1.5 !text-xs" />
+          </div>
+
+          <div class="bg-surface border border-subtle rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-elevated text-secondary uppercase text-[11px]">
+                <tr><th class="px-4 py-3">Booking</th><th class="px-4 py-3">Penyewa & Jaminan</th><th class="px-4 py-3">Periode</th><th class="px-4 py-3 text-right">Denda</th><th class="px-4 py-3 text-right">Grand Total</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-subtle">
+                ${list.map(h => `
+                  <tr class="hover:bg-elevated/40">
+                    <td class="px-4 py-3 font-mono-tabular font-bold">${h.id}<div class="text-[10px] text-secondary">${h.unitCode} • <span class="uppercase">${h.status}</span></div></td>
+                    <td class="px-4 py-3"><div class="font-semibold">${h.customer}</div><div class="text-[10px] text-secondary">${h.idType} • ${h.phone}</div></td>
+                    <td class="px-4 py-3 text-[11px]">${h.period}</td>
+                    <td class="px-4 py-3 text-right font-mono-tabular">${formatRp(h.lateFee + h.damageFee)}</td>
+                    <td class="px-4 py-3 text-right font-mono-tabular font-bold">${formatRp(h.grandTotal)}</td>
+                    <td class="px-4 py-3 text-right"><button onclick="openPlayboxAuditModal('${h.id}')" class="px-2.5 py-1 rounded-lg bg-elevated font-semibold hover:opacity-80">Audit & Struk</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openPlayboxAuditModal(id) {
+      const h = state.playboxHistory.find(x => x.id === id);
+      if (!h) return;
+      openModal(
+        `Struk & Audit Checklist — ${h.id}`,
+        `<div class="space-y-3 text-xs">
+          <div class="bg-elevated p-3 rounded-xl font-mono-tabular space-y-1">
+            <div class="flex justify-between"><span>Sewa Pokok</span><span>${formatRp(h.baseAmount)}</span></div>
+            <div class="flex justify-between"><span>Ongkir / Delivery</span><span>${formatRp(h.deliveryFee)}</span></div>
+            <div class="flex justify-between"><span>Denda Telat + Rusak</span><span>${formatRp(h.lateFee + h.damageFee)}</span></div>
+            <div class="border-t border-subtle pt-1.5 flex justify-between font-extrabold text-sm"><span>GRAND TOTAL (${h.paymentMethod.toUpperCase()})</span><span class="text-accent">${formatRp(h.grandTotal)}</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl border border-subtle">
+              <div class="font-bold mb-1.5">Checklist Keluar (Out)</div>
+              <ul class="space-y-1 text-[11px] text-secondary">${h.checklistOut.length ? h.checklistOut.map(c => `<li>✓ ${c}</li>`).join('') : '<li>—</li>'}</ul>
+            </div>
+            <div class="p-3 rounded-xl border border-subtle">
+              <div class="font-bold mb-1.5">Checklist Kembali (In)</div>
+              <ul class="space-y-1 text-[11px] text-emerald-600">${h.checklistIn.length ? h.checklistIn.map(c => `<li>✓ ${c}</li>`).join('') : '<li>—</li>'}</ul>
+            </div>
+          </div>
+          <div class="text-[11px] text-secondary">Catatan: ${h.notes}</div>
+        </div>`
+      );
+    }
+
+    /* =========================================================
+       MENU 8: CMS WEBSITE FRONTPAGE
+    ========================================================= */
+    function renderCmsEditor() {
+      return `
+        <div class="space-y-5 max-w-3xl">
+          <div class="flex items-center justify-between">
+            <div><h1 class="text-xl font-extrabold">CMS Website Frontpage</h1><p class="text-xs text-secondary">Konten langsung tampil di Website Publik Tenant.</p></div>
+            <button onclick="openPublicFrontpage()" class="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-bold">Pratinjau Website</button>
+          </div>
+          <div class="bg-surface border border-subtle rounded-2xl p-5 space-y-3.5">
+            <div><label class="block text-xs font-semibold mb-1">Nama Website</label><input id="cms-title" class="app-input" value="${state.cms.siteTitle}" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Judul Hero</label><input id="cms-hero" class="app-input" value="${state.cms.heroTitle}" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Subjudul Hero</label><textarea id="cms-sub" rows="2" class="app-input">${state.cms.heroSubtitle}</textarea></div>
+            <button onclick="state.cms.siteTitle=document.getElementById('cms-title').value; state.cms.heroTitle=document.getElementById('cms-hero').value; state.cms.heroSubtitle=document.getElementById('cms-sub').value; showToast('Konten CMS disimpan!','success');" class="px-5 py-2.5 rounded-xl bg-accent text-white text-xs font-bold">Simpan Perubahan</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================
+       MENU 9–15: MASTER DATA & HAK AKSES KARYAWAN GRANULAR
+    ========================================================= */
+    function renderMasterBranches() {
+      return `<div class="space-y-4"><h1 class="text-xl font-extrabold">Master Cabang & Lokasi</h1><div class="grid grid-cols-1 md:grid-cols-3 gap-4">${state.branches.map(b => `<div class="bg-surface border border-subtle rounded-2xl p-4 space-y-1.5"><div class="flex justify-between"><span class="font-bold text-sm">${b.name}</span><span class="font-mono-tabular text-[11px] px-2 py-0.5 rounded bg-elevated">${b.code}</span></div><p class="text-xs text-secondary">${b.address}</p><div class="text-xs font-mono-tabular text-secondary">${b.phone} • ${b.hours}</div></div>`).join('')}</div></div>`;
+    }
+
+    function renderMasterPackages() {
+      return `<div class="space-y-4"><h1 class="text-xl font-extrabold">Master Kategori & Paket Tarif</h1><div class="bg-surface border border-subtle rounded-2xl overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-elevated text-secondary uppercase text-[11px]"><tr><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Kategori</th><th class="px-4 py-3">Durasi</th><th class="px-4 py-3 text-right">Harga</th></tr></thead><tbody class="divide-y divide-subtle">${state.packages.map(p => `<tr><td class="px-4 py-3 font-bold">${p.name}</td><td class="px-4 py-3">${getCategory(p.categoryId).name}</td><td class="px-4 py-3 font-mono-tabular">${p.durationMin}m</td><td class="px-4 py-3 text-right font-mono-tabular font-bold">${formatRp(p.price)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    function renderMasterUnits() {
+      const tvAllowed = canControlTv();
+      return `<div class="space-y-4"><div class="flex justify-between items-center"><h1 class="text-xl font-extrabold">Master Unit PS & Perangkat</h1>${!tvAllowed ? '<span class="px-3 py-1 rounded-xl bg-amber-500/15 text-amber-600 text-xs font-bold">Kontrol TV Terkunci (Paket Pro)</span>' : ''}</div><div class="bg-surface border border-subtle rounded-2xl overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-elevated text-secondary uppercase text-[11px]"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Unit</th><th class="px-4 py-3">Control Type</th><th class="px-4 py-3 text-right">Pairing PIN</th></tr></thead><tbody class="divide-y divide-subtle">${filterByActiveBranch(state.units).map(u => `<tr><td class="px-4 py-3 font-mono-tabular font-bold">${u.code}</td><td class="px-4 py-3 font-semibold">${u.name}</td><td class="px-4 py-3 font-mono-tabular">${u.controlType}</td><td class="px-4 py-3 text-right"><button onclick="${tvAllowed ? `showToast('Pairing PIN ${u.code}: '+Math.floor(100000+Math.random()*900000),'info')` : `showToast('Upgrade ke Paket Pro untuk Pairing WebSocket','warning')`}" class="px-2.5 py-1 rounded-lg font-bold ${tvAllowed ? 'bg-accent text-white' : 'bg-elevated text-secondary'}">${tvAllowed ? 'Generate PIN' : 'Terkunci'}</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    function renderMasterProducts() {
+      return `<div class="space-y-4"><h1 class="text-xl font-extrabold">Master Produk & Stok F&B</h1><div class="bg-surface border border-subtle rounded-2xl overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-elevated text-secondary uppercase text-[11px]"><tr><th class="px-4 py-3">Produk</th><th class="px-4 py-3 text-right">Harga</th><th class="px-4 py-3 text-right">Sidoarjo</th><th class="px-4 py-3 text-right">Surabaya</th><th class="px-4 py-3 text-right">Gresik</th></tr></thead><tbody class="divide-y divide-subtle">${state.products.map(p => `<tr><td class="px-4 py-3 font-bold">${p.name}</td><td class="px-4 py-3 text-right font-mono-tabular">${formatRp(p.price)}</td><td class="px-4 py-3 text-right font-mono-tabular">${p.stocks['br-sda']}</td><td class="px-4 py-3 text-right font-mono-tabular">${p.stocks['br-sby']}</td><td class="px-4 py-3 text-right font-mono-tabular">${p.stocks['br-grs']}</td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    function renderMasterPlaybox() {
+      return `<div class="space-y-4"><h1 class="text-xl font-extrabold">Master Unit Playbox</h1><div class="grid grid-cols-1 md:grid-cols-3 gap-4">${state.playboxUnits.map(u => `<div class="bg-surface border border-subtle rounded-2xl p-4 space-y-1.5"><div class="flex justify-between"><span class="font-mono-tabular font-bold">${u.code}</span><span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-elevated">${u.status}</span></div><div class="font-bold text-sm">${u.name}</div><div class="text-xs text-secondary">${u.console}</div><div class="text-xs font-mono-tabular pt-2 border-t border-subtle">Harian: <strong>${formatRp(u.dailyRate)}</strong></div></div>`).join('')}</div></div>`;
+    }
+
+    function renderBranchTransfers() {
+      return `<div class="space-y-4"><h1 class="text-xl font-extrabold">Transfer Stok & Unit Antar-Cabang (Business)</h1><div class="bg-surface border border-subtle rounded-2xl overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-elevated text-secondary uppercase text-[11px]"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Asal → Tujuan</th><th class="px-4 py-3">Item</th><th class="px-4 py-3">Status</th></tr></thead><tbody class="divide-y divide-subtle">${state.transfers.map(t => `<tr><td class="px-4 py-3 font-mono-tabular font-bold">${t.id}</td><td class="px-4 py-3">${t.from} → ${t.to}</td><td class="px-4 py-3 font-semibold">${t.item} (${t.qty})</td><td class="px-4 py-3 uppercase text-[10px] font-bold">${t.status}</td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+
+    /* MENU 15: MASTER KARYAWAN & HAK AKSES MENU GRANULAR */
+    function renderMasterEmployees() {
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">Master Karyawan & Hak Akses Menu</h1>
+              <p class="text-xs text-secondary mt-0.5">Atur hak akses tiap menu per karyawan, lalu uji langsung melalui pemilih akun di Topbar kanan atas.</p>
+            </div>
+            <button onclick="openAddEmployeeModal()" class="px-3.5 py-2 rounded-xl bg-accent text-white text-xs font-bold hover:opacity-90">+ Tambah Karyawan</button>
+          </div>
+
+          <div class="bg-surface border border-subtle rounded-2xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-elevated text-secondary uppercase text-[11px]">
+                <tr><th class="px-4 py-3">Karyawan</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Cabang</th><th class="px-4 py-3">Akses Menu</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+              </thead>
+              <tbody class="divide-y divide-subtle">
+                ${state.employees.map(emp => `
+                  <tr>
+                    <td class="px-4 py-3"><div class="font-bold">${emp.name}</div><div class="text-[11px] font-mono-tabular text-secondary">${emp.email}</div></td>
+                    <td class="px-4 py-3 uppercase text-[10px] font-bold">${emp.role}</td>
+                    <td class="px-4 py-3">${emp.branchName}</td>
+                    <td class="px-4 py-3 font-mono-tabular">${emp.role === 'owner' ? 'Semua (17/17)' : `${emp.permissions.length} / ${ALL_MENU_IDS.length} menu`}</td>
+                    <td class="px-4 py-3 text-right">
+                      ${emp.role === 'owner'
+                        ? `<span class="text-[11px] text-secondary">Akses Penuh</span>`
+                        : `<button onclick="openPermissionModal('${emp.id}')" class="px-3 py-1.5 rounded-lg bg-accent text-white font-bold hover:opacity-90">Atur Hak Akses Menu</button>`
+                      }
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openPermissionModal(empId) {
+      const emp = state.employees.find(e => e.id === empId);
+      if (!emp) return;
+      openModal(
+        `Atur Hak Akses Menu — ${emp.name}`,
+        `<div class="space-y-4">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyPermPreset('ops')" class="px-2.5 py-1 rounded-lg bg-elevated text-[11px] font-bold hover:opacity-80">Pilih Semua Operasional</button>
+            <button type="button" onclick="applyPermPreset('kasir')" class="px-2.5 py-1 rounded-lg bg-elevated text-[11px] font-bold hover:opacity-80">Standar Kasir</button>
+            <button type="button" onclick="applyPermPreset('manager')" class="px-2.5 py-1 rounded-lg bg-elevated text-[11px] font-bold hover:opacity-80">Standar Manajer Cabang</button>
+          </div>
+          <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
+            ${NAV_GROUPS.map(g => `
+              <div class="p-3 rounded-xl bg-elevated/70 border border-subtle space-y-1.5">
+                <div class="text-[11px] font-extrabold uppercase text-secondary">${g.title}</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  ${g.items.map(it => `
+                    <label class="flex items-center gap-2 text-xs cursor-pointer">
+                      <input type="checkbox" class="perm-chk rounded accent-blue-600" value="${it.id}" ${emp.permissions.includes(it.id) ? 'checked' : ''} />
+                      <span>${it.label}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="saveEmployeePermissions('${empId}')" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Simpan Hak Akses</button>`
+      );
+    }
+
+    function applyPermPreset(type) {
+      const presets = {
+        ops: ['dashboard', 'pos_fnb', 'history', 'shift', 'expenses'],
+        kasir: ['dashboard', 'pos_fnb', 'history', 'shift', 'playbox'],
+        manager: ['dashboard', 'pos_fnb', 'history', 'shift', 'expenses', 'playbox', 'playbox_history', 'master_units', 'master_products', 'reports']
+      };
+      const set = presets[type] || [];
+      document.querySelectorAll('.perm-chk').forEach(chk => { chk.checked = set.includes(chk.value); });
+    }
+
+    function saveEmployeePermissions(empId) {
+      const emp = state.employees.find(e => e.id === empId);
+      const selected = Array.from(document.querySelectorAll('.perm-chk:checked')).map(c => c.value);
+      emp.permissions = selected;
+      closeModal();
+      renderProfileMenu();
+      renderMainView();
+      showToast(`Hak akses ${emp.name} diperbarui (${selected.length} menu aktif). Coba beralih akun di Topbar!`, 'success');
+    }
+
+    function openAddEmployeeModal() {
+      openModal(
+        'Tambah Karyawan Baru',
+        `<div class="space-y-3">
+          <div><label class="block text-xs font-semibold mb-1">Nama Lengkap</label><input id="ne-name" class="app-input" placeholder="Contoh: Rina (Kasir 3)" /></div>
+          <div><label class="block text-xs font-semibold mb-1">Email</label><input id="ne-email" class="app-input" placeholder="rina@arenaps.id" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-xs font-semibold mb-1">Role</label><select id="ne-role" class="app-input"><option value="operator">Operator / Kasir</option><option value="branch_manager">Manajer Cabang</option></select></div>
+            <div><label class="block text-xs font-semibold mb-1">Cabang</label><select id="ne-br" class="app-input">${state.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}</select></div>
+          </div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-elevated text-xs font-semibold">Batal</button>
+         <button onclick="saveNewEmployee()" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-semibold">Simpan Karyawan</button>`
+      );
+    }
+
+    function saveNewEmployee() {
+      const name = document.getElementById('ne-name').value.trim() || 'Karyawan Baru';
+      const br = getBranch(document.getElementById('ne-br').value);
+      state.employees.push({
+        id: 'emp-' + Date.now(), name, initials: name.slice(0, 2).toUpperCase(),
+        email: document.getElementById('ne-email').value || 'staff@arenaps.id',
+        role: document.getElementById('ne-role').value, branchId: br.id, branchName: br.name, active: true,
+        permissions: ['dashboard', 'pos_fnb', 'history', 'shift']
+      });
+      closeModal(); renderProfileMenu(); renderMainView();
+      showToast('Karyawan baru berhasil ditambahkan.', 'success');
+    }
+
+    /* =========================================================
+       MENU 16: LAPORAN KEUANGAN & ANALITIK (KPI CARD GRID)
+    ========================================================= */
+    function renderReports() {
+      const txs = filterByActiveBranch(state.transactions);
+      const pbDone = filterByActiveBranch(state.playboxHistory).filter(p => p.status === 'returned');
+      const exps = filterByActiveBranch(state.expenses);
+
+      const omzetBilling = txs.filter(t => t.source === 'billing').reduce((s, t) => s + t.total, 0);
+      const omzetPos = txs.filter(t => t.source === 'pos').reduce((s, t) => s + t.total, 0);
+      const omzetPlaybox = pbDone.reduce((s, p) => s + p.grandTotal, 0);
+      const totalOmzet = omzetBilling + omzetPos + omzetPlaybox;
+
+      const tunai = txs.filter(t => t.paymentMethod === 'cash').reduce((s, t) => s + t.total, 0) + pbDone.filter(p => p.paymentMethod === 'cash').reduce((s, p) => s + p.grandTotal, 0);
+      const qris = txs.filter(t => t.paymentMethod === 'qris').reduce((s, t) => s + t.total, 0) + pbDone.filter(p => p.paymentMethod === 'qris').reduce((s, p) => s + p.grandTotal, 0);
+      const transfer = totalOmzet - tunai - qris;
+
+      const totalKasKeluar = exps.reduce((s, e) => s + e.amount, 0);
+      const netCashflow = totalOmzet - totalKasKeluar;
+      const totalDiscrepancy = state.shift.closedHistory.reduce((s, h) => s + h.discrepancy, 0);
+      const isBiz = state.saas.plan === 'business';
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight">Laporan Keuangan & Analitik</h1>
+              <p class="text-xs text-secondary mt-0.5">Ringkasan omzet, arus kas bersih (cashflow), performa shift, dan utilisasi unit.</p>
+            </div>
+            <div class="flex bg-elevated p-1 rounded-xl text-xs font-semibold">
+              <button onclick="state.reportTab='overview'; renderMainView();" class="px-3 py-1.5 rounded-lg ${state.reportTab === 'overview' ? 'bg-surface shadow-sm' : 'text-secondary'}">Ringkasan Card</button>
+              <button onclick="${isBiz ? "state.reportTab='consolidation'; renderMainView();" : "showToast('Laporan Konsolidasi Lintas Cabang eksklusif Paket Business.','warning');"}" class="px-3 py-1.5 rounded-lg flex items-center gap-1 ${state.reportTab === 'consolidation' ? 'bg-surface shadow-sm' : 'text-secondary'}">
+                ${!isBiz ? '<i data-lucide="lock" class="w-3 h-3"></i>' : ''} Konsolidasi Cabang
+              </button>
+            </div>
+          </div>
+
+          ${state.reportTab === 'overview' ? `
+            <!-- KPI Card Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <!-- Card 1: Total Omzet -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Total Omzet (Gross)</span><i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i></div>
+                <div class="font-mono-tabular text-2xl font-extrabold text-primary">${formatRp(totalOmzet)}</div>
+                <div class="text-[10px] text-secondary font-mono-tabular">Tunai ${formatRp(tunai)} • QRIS ${formatRp(qris)} • TF ${formatRp(transfer)}</div>
+              </div>
+
+              <!-- Card 2: Net Cashflow -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2 border-blue-500/40">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Net Cashflow (Bersih)</span><i data-lucide="wallet" class="w-4 h-4 text-accent"></i></div>
+                <div class="font-mono-tabular text-2xl font-extrabold ${netCashflow >= 0 ? 'status-available' : 'status-overdue'}">${formatRp(netCashflow)}</div>
+                <div class="text-[10px] text-secondary">Margin surplus: <strong class="font-mono-tabular">${totalOmzet ? Math.round((netCashflow / totalOmzet) * 100) : 0}%</strong></div>
+              </div>
+
+              <!-- Card 3: Omzet Billing PS -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Omzet Billing PS</span><i data-lucide="monitor-play" class="w-4 h-4 text-blue-500"></i></div>
+                <div class="font-mono-tabular text-2xl font-extrabold">${formatRp(omzetBilling)}</div>
+                <div class="text-[10px] text-secondary">${txs.filter(t => t.source === 'billing').length} sesi selesai • Rata-rata 2.4 jam</div>
+              </div>
+
+              <!-- Card 4: Omzet F&B & Playbox -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Omzet F&B & Playbox</span><i data-lucide="package" class="w-4 h-4 text-indigo-500"></i></div>
+                <div class="font-mono-tabular text-2xl font-extrabold">${formatRp(omzetPos + omzetPlaybox)}</div>
+                <div class="text-[10px] text-secondary font-mono-tabular">POS F&B ${formatRp(omzetPos)} • Playbox ${formatRp(omzetPlaybox)}</div>
+              </div>
+
+              <!-- Card 5: Total Kas Keluar -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Total Kas Keluar</span><i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-500"></i></div>
+                <div class="font-mono-tabular text-2xl font-extrabold status-overdue">-${formatRp(totalKasKeluar)}</div>
+                <div class="text-[10px] text-secondary">${exps.length} transaksi pengeluaran operasional</div>
+              </div>
+
+              <!-- Card 6: Ringkasan Shift & Selisih Kas -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Ringkasan Shift & Selisih</span><i data-lucide="clock" class="w-4 h-4 text-amber-500"></i></div>
+                <div class="font-mono-tabular text-2xl font-extrabold ${totalDiscrepancy === 0 ? 'status-available' : 'status-overdue'}">${formatRp(totalDiscrepancy)}</div>
+                <div class="text-[10px] text-secondary">${state.shift.closedHistory.length} shift selesai • Total selisih laci</div>
+              </div>
+
+              <!-- Card 7: Utilisasi Unit Konsol -->
+              <div class="bg-surface border border-subtle rounded-2xl p-4 space-y-2 sm:col-span-2">
+                <div class="flex items-center justify-between text-xs text-secondary font-semibold"><span>Utilisasi Unit Konsol</span><span class="font-mono-tabular font-bold text-accent">76% Rata-rata</span></div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  ${[
+                    { n: 'PS5 Digital', p: 88, c: 'bg-blue-500' },
+                    { n: 'VIP Room', p: 79, c: 'bg-indigo-500' },
+                    { n: 'PS4 Pro', p: 68, c: 'bg-emerald-500' },
+                    { n: 'PC Gaming', p: 61, c: 'bg-violet-500' }
+                  ].map(u => `
+                    <div class="bg-elevated p-2 rounded-xl">
+                      <div class="flex justify-between text-[10px] font-bold"><span>${u.n}</span><span class="font-mono-tabular">${u.p}%</span></div>
+                      <div class="w-full h-1.5 bg-surface rounded-full mt-1.5 overflow-hidden"><div class="h-full ${u.c}" style="width:${u.p}%"></div></div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="bg-surface border border-subtle rounded-2xl p-5 space-y-4">
+              <h3 class="font-bold text-base">Laporan Laba Rugi Konsolidasi Lintas Cabang (Paket Business)</h3>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                ${state.branches.map((b, i) => `
+                  <div class="p-4 rounded-xl bg-elevated space-y-1.5 text-xs">
+                    <div class="font-bold text-sm">${b.name}</div>
+                    <div class="flex justify-between"><span class="text-secondary">Pendapatan</span><span class="font-mono-tabular font-bold status-available">${formatRp(850000 - i * 180000)}</span></div>
+                    <div class="flex justify-between"><span class="text-secondary">Kas Keluar</span><span class="font-mono-tabular font-bold status-overdue">${formatRp(150000 - i * 30000)}</span></div>
+                    <div class="flex justify-between pt-1.5 border-t border-subtle font-extrabold"><span>Net Cashflow</span><span class="font-mono-tabular text-accent">${formatRp(700000 - i * 150000)}</span></div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /* =========================================================
+       MENU 17: PROFIL & LANGGANAN SAAS (v1.8)
+    ========================================================= */
+    function renderSaasBilling() {
+      const isYearly = state.saas.billingCycle === 'yearly';
+      const plans = [
+        { id: 'starter', name: 'Starter', price: isYearly ? 'Rp 990.000/thn' : 'Rp 99.000/bln', feats: ['Maks. 1 cabang, 10 unit, 2 operator', 'Mode Offline-First & Custom Domain', 'TANPA Kontrol TV/PC (WebSocket)'] },
+        { id: 'pro', name: 'Pro', price: isYearly ? 'Rp 1.990.000/thn' : 'Rp 199.000/bln', feats: ['1–3 cabang, unlimited unit & operator', 'Otomatisasi Kontrol TV & PC (WebSocket)', 'Branch Switcher & Laporan Per Cabang'] },
+        { id: 'business', name: 'Business', price: isYearly ? 'Rp 3.490.000/thn' : 'Rp 349.000/bln', feats: ['Unlimited cabang, unit & operator', 'Konsolidasi Cabang & Transfer Stok', 'GRATIS Bundling Add-On (CMS + Playbox)'] }
+      ];
+      return `
+        <div class="space-y-5">
+          <div class="flex items-center justify-between">
+            <h1 class="text-xl font-extrabold">Profil & Langganan SaaS (v1.8)</h1>
+            <div class="flex bg-elevated p-1 rounded-xl text-xs font-bold">
+              <button onclick="state.saas.billingCycle='monthly'; renderMainView();" class="px-3 py-1 rounded-lg ${!isYearly ? 'bg-surface shadow-sm' : 'text-secondary'}">Bulanan</button>
+              <button onclick="state.saas.billingCycle='yearly'; renderMainView();" class="px-3 py-1 rounded-lg ${isYearly ? 'bg-surface shadow-sm text-emerald-500' : 'text-secondary'}">Tahunan</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${plans.map(p => `
+              <div class="bg-surface border-2 rounded-2xl p-5 flex flex-col justify-between gap-4 ${state.saas.plan === p.id ? 'border-blue-500' : 'border-subtle'}">
+                <div>
+                  <div class="font-extrabold text-base">${p.name}</div>
+                  <div class="font-mono-tabular text-xl font-extrabold text-accent mt-2">${p.price}</div>
+                  <ul class="mt-3 space-y-1.5 text-xs text-secondary">${p.feats.map(f => `<li>✓ ${f}</li>`).join('')}</ul>
+                </div>
+                <button onclick="state.saas.plan='${p.id}'; if('${p.id}'==='business'){state.saas.has_cms=true;state.saas.has_playbox=true;} renderBranchSwitcher(); renderSidebar(); renderMainView(); showToast('Paket diubah ke ${p.name}','success');" class="w-full py-2 rounded-xl text-xs font-bold ${state.saas.plan === p.id ? 'bg-elevated text-secondary' : 'bg-accent text-white'}">${state.saas.plan === p.id ? 'Paket Aktif' : 'Pilih ' + p.name}</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================
+       PUBLIC CMS FRONTPAGE VIEW
+    ========================================================= */
+    function openPublicFrontpage() {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('public-frontpage').classList.remove('hidden');
+      renderPublicFrontpage();
+    }
+
+    function closePublicFrontpage() {
+      document.getElementById('public-frontpage').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+    }
+
+    function renderPublicFrontpage() {
+      const br = getBranch(state.publicSelectedBranchId);
+      const avail = state.units.filter(u => u.branchId === br.id && u.status === 'available').length;
+      document.getElementById('public-frontpage').innerHTML = `
+        <nav class="sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-subtle">
+          <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+            <span class="font-extrabold text-base">${state.cms.siteTitle}</span>
+            <div class="flex items-center gap-2">
+              <select onchange="state.publicSelectedBranchId=this.value; renderPublicFrontpage();" class="app-input !w-auto !py-1.5 !text-xs font-semibold">${state.branches.map(b => `<option value="${b.id}" ${b.id === br.id ? 'selected' : ''}>${b.name}</option>`).join('')}</select>
+              <button onclick="toggleTheme()" class="p-2 rounded-xl bg-elevated border border-subtle"><i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i></button>
+              <button onclick="closePublicFrontpage()" class="px-3 py-1.5 rounded-xl bg-elevated border border-subtle text-xs font-bold">← Dashboard</button>
+            </div>
+          </div>
+        </nav>
+        <section class="max-w-5xl mx-auto px-4 py-14 text-center space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold">Buka Sekarang (${br.hours}) • ${avail} Unit Tersedia</div>
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight">${state.cms.heroTitle}</h1>
+          <p class="text-sm text-secondary max-w-2xl mx-auto">${state.cms.heroSubtitle}</p>
+          <a href="https://wa.me/${state.cms.whatsapp}" target="_blank" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">Booking via WhatsApp</a>
+        </section>
+      `;
+      lucide.createIcons();
+    }
+
+    /* =========================================================
+       LIVE 1-SECOND TIMER LOOP (PS BILLING, PREP PHASE, & PLAYBOX)
+    ========================================================= */
+    setInterval(() => {
+      // PS Units
+      state.units.forEach(u => {
+        if (u.status === 'preparing') {
+          if (u.prepSec > 0) {
+            u.prepSec--;
+            const el = document.getElementById(`timer-${u.id}`);
+            if (el) el.textContent = formatTimer(u.prepSec);
+          } else {
+            u.status = 'occupied';
+            u.tvLocked = false;
+            if (state.currentView === 'dashboard') renderMainView();
+          }
+        } else if (u.status === 'occupied' && u.session) {
+          u.session.elapsedSec++;
+          if (u.session.billingType === 'package' && u.session.remainingSec > 0) {
+            u.session.remainingSec--;
+          }
+          const el = document.getElementById(`timer-${u.id}`);
+          if (el) el.textContent = u.session.billingType === 'package' ? formatTimer(u.session.remainingSec) : formatTimer(u.session.elapsedSec);
+        }
+      });
+
+      // Playbox Units
+      state.playboxUnits.forEach(p => {
+        if ((p.status === 'rented' || p.status === 'overdue') && p.booking) {
+          p.booking.remainingSec--;
+          if (p.status === 'rented' && p.booking.remainingSec <= 0) p.status = 'overdue';
+          const el = document.getElementById(`pb-timer-${p.id}`);
+          if (el) el.textContent = p.booking.remainingSec < 0 ? '+' + formatTimer(Math.abs(p.booking.remainingSec)) : formatTimer(p.booking.remainingSec);
+        }
+      });
+    }, 1000);
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      renderProfileMenu();
+      renderBranchSwitcher();
+      renderSidebar();
+      renderMainView();
+      updateConnectionUI();
+    });
+  </script>
+</body>
+</html>
